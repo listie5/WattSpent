@@ -20,7 +20,7 @@ If you try it, please open a GitHub issue with your CPU, GPU, Windows version an
 4. Choose your power supply's wattage and 80 PLUS rating, or select **I don't know**.
 5. Click **Start session**. When you're finished, click **Stop session**. You can revisit saved sessions in **History**.
 
-<img src="docs/dashboard.png" width="740" alt="WattSpent showing live hardware readings, estimated wall power and the cost of a running session">
+<img src="docs/wattspent-dashboard.png" width="740" alt="WattSpent showing live hardware readings, estimated wall power and the cost of a running session">
 
 ## Why I built it
 
@@ -34,7 +34,7 @@ It adds **35 W** by default for the motherboard, RAM, drives, fans and other int
 
 The session cost uses the energy recorded over time and your price per kWh. Gaps in monitoring are marked as skipped. Monitors, speakers and other separately powered devices are excluded.
 
-<img src="docs/history.png" width="520" alt="A saved session with duration, energy, cost, average power and peak power">
+<img src="docs/wattspent-history.png" width="520" alt="A saved session with duration, energy, cost, average power and peak power">
 
 Settings and session history stay in `%LOCALAPPDATA%\WattSpent`. Interrupted sessions are recovered up to the last 10-second checkpoint.
 
