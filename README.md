@@ -1,26 +1,26 @@
 <p align="center">
-  <img src="WattWatch/Assets/Mascot.png" width="112" alt="">
+  <img src="WattSpent/Assets/Mascot.png" width="112" alt="">
 </p>
 
-# WattWatch
+# WattSpent
 
-How much does a night of gaming add to your electricity bill? WattWatch is a free Windows app that estimates what each PC session costs in your currency. Start a session, minimise WattWatch to the tray, and check the cost when you're done.
+How much does a night of gaming add to your electricity bill? WattSpent is a free Windows app that estimates what each PC session costs in your currency. Start a session, minimise WattSpent to the tray, and check the cost when you're done.
 
 ## Beta testers wanted
 
-I've mainly tested WattWatch on my own PC with a Ryzen 5 5600 and a GeForce RTX 3060 Ti. I'd especially appreciate reports from anyone using an Intel CPU, an AMD or Intel GPU, or more than one graphics adapter.
+I've mainly tested WattSpent on my own PC with a Ryzen 5 5600 and a GeForce RTX 3060 Ti. I'd especially appreciate reports from anyone using an Intel CPU, an AMD or Intel GPU, or more than one graphics adapter.
 
 If you try it, please open a GitHub issue with your CPU, GPU, Windows version and which readings showed up. Reports of working setups help too. If you have a plug-in power meter, I'd love to see how its readings compare at idle and in a game.
 
 ## Getting started
 
-1. Download `WattWatch-win-x64.zip` from [**Releases**](https://github.com/listie5/WattWatch/releases) on GitHub.
-2. Extract the ZIP and open `WattWatch.exe`. The 64-bit Windows build includes .NET.
+1. Download `WattSpent-win-x64.zip` from [**Releases**](https://github.com/listie5/WattSpent/releases) on GitHub.
+2. Extract the ZIP and open `WattSpent.exe`. The 64-bit Windows build includes .NET.
 3. Enter the price per kWh from your bill, or pick a country to use a regional estimate.
 4. Choose your power supply's wattage and 80 PLUS rating, or select **I don't know**.
 5. Click **Start session**. When you're finished, click **Stop session**. You can revisit saved sessions in **History**.
 
-<img src="docs/dashboard.png" width="740" alt="WattWatch showing live hardware readings, estimated wall power and the cost of a running session">
+<img src="docs/dashboard.png" width="740" alt="WattSpent showing live hardware readings, estimated wall power and the cost of a running session">
 
 ## Why I built it
 
@@ -28,28 +28,28 @@ I wanted to know what I was paying to run my PC while gaming or working. I could
 
 ## How accurate is it?
 
-WattWatch needs both CPU package and GPU board power readings to estimate the total. If either is missing, you can still see the available readings.
+WattSpent needs both CPU package and GPU board power readings to estimate the total. If either is missing, you can still see the available readings.
 
-It adds **35 W** by default for the motherboard, RAM, drives, fans and other internal components. You can change that estimate under **Configuration**. WattWatch then accounts for power supply losses using 230 V EU efficiency estimates, or assumes 88% efficiency for an unknown power supply.
+It adds **35 W** by default for the motherboard, RAM, drives, fans and other internal components. You can change that estimate under **Configuration**. WattSpent then accounts for power supply losses using 230 V EU efficiency estimates, or assumes 88% efficiency for an unknown power supply.
 
 The session cost uses the energy recorded over time and your price per kWh. Gaps in monitoring are marked as skipped. Monitors, speakers and other separately powered devices are excluded.
 
 <img src="docs/history.png" width="520" alt="A saved session with duration, energy, cost, average power and peak power">
 
-Settings and session history stay in `%LOCALAPPDATA%\WattWatch`. Interrupted sessions are recovered up to the last 10-second checkpoint.
+Settings and session history stay in `%LOCALAPPDATA%\WattSpent`. Interrupted sessions are recovered up to the last 10-second checkpoint.
 
 ## Building from source
 
 On Windows, install the .NET 10 SDK specified in [global.json](global.json). From the repository root, run
 
 ```powershell
-dotnet run --project WattWatch/WattWatch.csproj
+dotnet run --project WattSpent/WattSpent.csproj
 ```
 
 To publish the standalone Windows x64 executable, run
 
 ```powershell
-dotnet publish WattWatch/WattWatch.csproj -c Release -p:PublishProfile=Standalone
+dotnet publish WattSpent/WattSpent.csproj -c Release -p:PublishProfile=Standalone
 ```
 
 ## AI assistance
@@ -62,4 +62,4 @@ The application mascot was also created using AI. I understand why AI-generated 
 
 [GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.html)
 
-WattWatch - Copyright © 2026 listie5
+WattSpent - Copyright © 2026 listie5

@@ -2,12 +2,12 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.Threading;
-using WattWatch.Core.Calculations;
-using WattWatch.Hardware;
-using WattWatch.Hardware.CPU;
-using WattWatch.Hardware.GPU;
-using WattWatch.Hardware.Interfaces;
-using WattWatch.ViewModels;
+using WattSpent.Core.Calculations;
+using WattSpent.Hardware;
+using WattSpent.Hardware.CPU;
+using WattSpent.Hardware.GPU;
+using WattSpent.Hardware.Interfaces;
+using WattSpent.ViewModels;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var calculator = new ComponentPowerCalculator();
