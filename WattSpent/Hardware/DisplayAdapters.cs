@@ -11,6 +11,7 @@ internal static class DisplayAdapters
     private const uint DeviceDescription = 0x00;
     private const uint HardwareIds = 0x01;
     private const uint Manufacturer = 0x0B;
+    private const uint EnumeratorName = 0x16;
     private const int NoMoreItems = 259;
 
     public static (IReadOnlyList<DeviceInfo> Devices, bool Complete) Scan()
@@ -31,8 +32,10 @@ internal static class DisplayAdapters
 
                 // Keep separate entries even when two installed adapters have the same model.
                 var ids = ReadProperty(set, ref data, HardwareIds);
+                var name = ReadProperty(set, ref data, DeviceDescription);
+                if (IsVirtual(ReadProperty(set, ref data, EnumeratorName), ids, name)) continue;
                 devices.Add(new DeviceInfo(ReadProperty(set, ref data, Manufacturer),
-                                           ReadProperty(set, ref data, DeviceDescription),
+                                           name,
                                            ids?.Split('\0').Any(integrated.Contains) == true));
             }
         }
@@ -40,6 +43,17 @@ internal static class DisplayAdapters
         {
             SetupDiDestroyDeviceInfoList(set);
         }
+    }
+
+    internal static bool IsVirtual(string? enumerator, string? ids, string? name)
+    {
+        // Keep physical GPUs even when the driver has an unfamiliar display name.
+        if (string.Equals(enumerator, "PCI", StringComparison.OrdinalIgnoreCase) ||
+            ids?.StartsWith(@"PCI\", StringComparison.OrdinalIgnoreCase) == true) return false;
+
+        return string.Equals(enumerator, "SWD", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(enumerator, "ROOT", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(name, "Wonder Monitor", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? ReadProperty(nint set, ref DeviceData data, uint property)

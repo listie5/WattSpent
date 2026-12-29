@@ -15,6 +15,7 @@ public sealed class HardwareViewModel : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
     private readonly HardwareSnapshot _hardware;
     private readonly bool _singleSupportedBoard;
+    public bool IntegratedOnly { get; }
     private GpuPowerScope _scope;
     private ComponentPowerCalculator _calculator;
     private PowerReading? _cpu;
@@ -22,7 +23,7 @@ public sealed class HardwareViewModel : INotifyPropertyChanged
     private bool _firstCpuSample = true;
 
     public MonitoringAvailability Availability =>
-        MonitoringCoverage.Evaluate(_cpu, _gpu, _scope, _singleSupportedBoard);
+        MonitoringCoverage.Evaluate(_cpu, _gpu, _scope, _singleSupportedBoard, IntegratedOnly);
 
     public string MonitoringStatus => Availability switch
     {
@@ -97,7 +98,7 @@ public sealed class HardwareViewModel : INotifyPropertyChanged
     private void Recalculate()
     {
         _totals = Availability == MonitoringAvailability.Full
-            ? _calculator.Calculate(_cpu?.Watts, _gpu?.Watts)
+            ? _calculator.Calculate(_cpu?.Watts, IntegratedOnly ? 0 : _gpu?.Watts)
             : null;
         _dirty = true;
     }
@@ -132,6 +133,7 @@ public sealed class HardwareViewModel : INotifyPropertyChanged
     {
         _calculator = new ComponentPowerCalculator(allowanceWatts);
         _hardware = snapshot;
+        IntegratedOnly = snapshot.IntegratedOnly;
         _singleSupportedBoard = MonitoringCoverage.HasSingleSupportedBoard(snapshot);
         _scope = scope;
         var rows = new List<HardwareRow> { Row("CPU package", snapshot.Processor) };
@@ -140,7 +142,7 @@ public sealed class HardwareViewModel : INotifyPropertyChanged
         foreach (var adapter in snapshot.DisplayAdapters)
         {
             if (adapter.IsIntegrated)
-                rows.Add(Row("Integrated GPU", adapter) with { Reading = "Not monitored" });
+                rows.Add(Row("Integrated GPU", adapter) with { Reading = "Shared package" });
             else
                 rows.Add(Row(singleBoard ? "GPU" : "Display adapter", adapter));
         }

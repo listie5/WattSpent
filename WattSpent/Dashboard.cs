@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using WattSpent.Core.Calculations;
+using WattSpent.Hardware;
 using WattSpent.ViewModels;
 
 namespace WattSpent;
@@ -21,8 +22,9 @@ public partial class MainWindow
     private readonly string _settingsPath;
     private record Settings(string Provider, string Price, string Rating, string Grade, string? Country = null,
         string? ManualCurrency = null, string? ManualPrice = null, string? CustomWatts = null,
-        int? AllowanceWatts = null);
-    private int _allowanceWatts = (int)ComponentPowerCalculator.DefaultAllowanceWatts;
+        int? AllowanceWatts = null, bool? CustomAllowance = null);
+    private readonly int _defaultAllowance = HardwareDetector.IsMobile() ? 5 : (int)ComponentPowerCalculator.DefaultAllowanceWatts;
+    private int _allowanceWatts;
     private record Tariff(string Name, string Currency, double? Rate, string Source);
     private record SourceInfo(string Label, string Url);
     private record PriceTable(Dictionary<string, SourceInfo> Sources, Tariff[] Countries);
@@ -32,7 +34,8 @@ public partial class MainWindow
     private string _manualPrice = "";
     private bool IsManual => Provider.SelectedIndex == 0;
     private string CurrencyCode => (string?)ManualCurrency.SelectedItem ?? _lastCurrency;
-    private string _lastCurrency = "CZK";
+    private const string OwnCurrency = "Own currency";
+    private string _lastCurrency = OwnCurrency;
     private string Currency => (IsManual ? CurrencyCode : Current.Currency) switch
     {
         "CZK" => "Kč", "EUR" => "€", "GBP" => "£", "PLN" => "zł",
@@ -112,10 +115,11 @@ public partial class MainWindow
         Grade.ItemsSource = PowerSupply.Curves.Keys;
         Grade.SelectedItem = saved?.Grade ?? "Gold";
 
-        ManualCurrency.ItemsSource = _table.Countries.Select(c => c.Currency).Distinct().Order().ToArray();
-        ManualCurrency.SelectedItem = saved?.ManualCurrency ?? Current.Currency;
-        if (ManualCurrency.SelectedIndex < 0) ManualCurrency.SelectedItem = Current.Currency;
+        ManualCurrency.ItemsSource = _table.Countries.Select(c => c.Currency)
+            .Where(code => code is not ("ALL" or "BAM")).Distinct().Order().Prepend(OwnCurrency).ToArray();
         _manualPrice = saved?.ManualPrice ?? (saved?.Provider == Manual ? saved.Price : "");
+        ManualCurrency.SelectedItem = string.IsNullOrWhiteSpace(_manualPrice) ? OwnCurrency : saved?.ManualCurrency ?? OwnCurrency;
+        if (ManualCurrency.SelectedIndex < 0) ManualCurrency.SelectedItem = OwnCurrency;
         _lastCurrency = (string)ManualCurrency.SelectedItem;
         ManualCurrency.SelectionChanged += (_, _) =>
         {
@@ -140,7 +144,7 @@ public partial class MainWindow
                 _manualPrice = Price.Text;
                 if (!IsManual)
                 {
-                    ManualCurrency.SelectedItem = Current.Currency;
+                    ManualCurrency.SelectedItem = OwnCurrency;
                     Provider.SelectedIndex = 0;
                 }
             }
@@ -162,7 +166,10 @@ public partial class MainWindow
         CustomRating.TextChanged += (_, _) => RefreshSettings();
         Grade.SelectionChanged += (_, _) => RefreshSettings();
 
-        if (saved?.AllowanceWatts is >= 0 and int wattsSaved) _allowanceWatts = wattsSaved;
+        // Older versions saved the desktop default even on laptops.
+        _allowanceWatts = saved?.AllowanceWatts is >= 0 and int wattsSaved &&
+            (saved.CustomAllowance ?? wattsSaved != ComponentPowerCalculator.DefaultAllowanceWatts)
+            ? wattsSaved : _defaultAllowance;
         AllowanceInput.TextChanged += (_, _) =>
         {
             if (TryAllowance(out int watts))
@@ -195,13 +202,13 @@ public partial class MainWindow
     {
         Country.SelectedValue = "Czechia";
         if (Country.SelectedIndex < 0) Country.SelectedIndex = 0;
-        ManualCurrency.SelectedItem = Current.Currency;
+        ManualCurrency.SelectedItem = OwnCurrency;
         _manualPrice = "";
         SelectCountry(Manual);
         Rating.SelectedItem = Unknown;
         CustomRating.Clear();
         Grade.SelectedItem = "Gold";
-        AllowanceInput.Text = ComponentPowerCalculator.DefaultAllowanceWatts.ToString(CultureInfo.InvariantCulture);
+        AllowanceInput.Text = _defaultAllowance.ToString(CultureInfo.InvariantCulture);
         SetEditor(SupplyEditor, SupplyEdit, false);
         SetEditor(AllowanceEditor, AllowanceEdit, false);
         SetEditor(RateEditor, RateEdit, true);
@@ -373,7 +380,7 @@ public partial class MainWindow
             var settings = new Settings((string)Provider.SelectedItem, Price.Text, (string)Rating.SelectedItem,
                 Grade.SelectedItem as string ?? "Gold", Current.Name,
                 CurrencyCode, _manualPrice, ParseWattage(CustomRating.Text)?.ToString(CultureInfo.InvariantCulture),
-                _allowanceWatts);
+                _allowanceWatts, _allowanceWatts != _defaultAllowance);
             File.WriteAllText(_settingsPath + ".tmp", JsonSerializer.Serialize(settings));
             File.Move(_settingsPath + ".tmp", _settingsPath, true);
         }
@@ -453,8 +460,9 @@ public partial class MainWindow
         double? losses = null;
         string info = _suspended ? "Monitoring paused" :
             supply is null ? "Check PSU settings" : "Waiting for complete readings";
-        if (!_suspended && supply is not null && now - Math.Min(_cpuAt, _gpuAt) <= 3 &&
-            DataContext is HardwareViewModel { InternalWatts: double power })
+        if (!_suspended && supply is not null && now - _cpuAt <= 3 &&
+            DataContext is HardwareViewModel { InternalWatts: double power } model &&
+            (model.IntegratedOnly || now - _gpuAt <= 3))
         {
             if (supply.Efficiency(power) is double efficiency)
             {

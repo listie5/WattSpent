@@ -6,9 +6,9 @@
     Background="{DynamicResource ApplicationBackgroundBrush}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontFamily="Segoe UI Variable Text, Segoe UI"
     FontSize="14" Typography.NumeralAlignment="Tabular" UseLayoutRounding="True">
     <Window.Resources>
-        <sys:String xmlns:sys="clr-namespace:System;assembly=mscorlib" x:Key="AllowanceDescription">WattSpent uses 35 W for an average gaming PC’s motherboard, RAM, storage, fans, lighting and other internal devices. Actual use varies with hardware and workload. This is a rough default. For comparison, see Igor’sLAB’s Gigabyte B550 Vision D review, page 3 (power measurements).</sys:String>
+        <sys:String xmlns:sys="clr-namespace:System;assembly=mscorlib" x:Key="AllowanceDescription">WattSpent estimates 35 W for desktops and 5 W for laptops. This covers the motherboard, RAM, storage, fans, lighting and the laptop’s built-in screen. Actual use varies with hardware, workload and screen brightness. Battery charging is excluded. You can edit this estimate. References include Igor’sLAB’s Gigabyte B550 Vision D review (page 3) and Notebookcheck’s ASUS ZenBook 14 UX433F power measurements.</sys:String>
         <SolidColorBrush x:Key="Teal" Color="#007780"/>
-        <sys:String xmlns:sys="clr-namespace:System;assembly=mscorlib" x:Key="CostDescription">WattSpent estimates the PC’s electricity cost using your selected rate, CPU and GPU readings, and estimates for other components and power supply losses. Monitors, speakers and other devices with their own power supply are excluded.</sys:String>
+        <sys:String xmlns:sys="clr-namespace:System;assembly=mscorlib" x:Key="CostDescription">WattSpent estimates the PC’s electricity cost using your selected rate, CPU package power, dedicated GPU power if present, and estimates for other components and power supply losses. Integrated graphics can already be included in CPU package power. Monitors, speakers and other devices with their own power supply are excluded.</sys:String>
         <Style x:Key="InfoButton" TargetType="ToggleButton">
             <Setter Property="Width" Value="28"/>
             <Setter Property="Height" Value="24"/>
@@ -162,7 +162,7 @@
             <TextBlock x:Name="Losses" HorizontalAlignment="Right"/>
           </DockPanel>
           <WrapPanel Margin="0,12,0,0" TextElement.Foreground="{DynamicResource TextFillColorSecondaryBrush}">
-            <TextBlock Margin="0,0,20,0" Text="{Binding CombinedPower, StringFormat=CPU + GPU  {0}}"/>
+            <TextBlock Margin="0,0,20,0" Text="{Binding CombinedPower, StringFormat=Measured  {0}}"/>
             <TextBlock Margin="0,0,20,0" Text="{Binding EstimatedInternalPower, StringFormat=Internal (est.)  {0}}"/>
             <TextBlock x:Name="SupplyInfo" TextWrapping="Wrap"/>
           </WrapPanel>
@@ -229,7 +229,7 @@
             <StackPanel Grid.Column="1" x:Name="CurrencyPanel">
               <TextBlock Text="Currency"/>
               <ComboBox Margin="0,5,10,0" x:Name="ManualCurrency" MaxDropDownHeight="320" IsEditable="True"
-                        IsTextSearchEnabled="False" StaysOpenOnEdit="True" ToolTip="Type a currency code to search"/>
+                        IsTextSearchEnabled="False" StaysOpenOnEdit="True" ToolTip="Own currency uses your rate as entered, without conversion. Type a currency code to search."/>
             </StackPanel>
             <StackPanel Grid.Column="2"><TextBlock x:Name="PriceLabel"/><TextBox x:Name="Price" VerticalContentAlignment="Center" Margin="0,5,10,0"/></StackPanel>
           </Grid>

@@ -82,7 +82,7 @@ chip.UpdateGpuPower(PowerReading.FromWatts(20));
 CheckHidden(chip);
 var radeon = new DeviceInfo("Advanced Micro Devices, Inc.", "AMD Radeon RX");
 var amd = hardware with { DisplayAdapters = new[] { radeon } };
-using var selected = MonitorSelector.CreateGpu(amd);
+using var selected = MonitorSelector.CreateGpu(amd) ?? throw new Exception("Missing AMD provider");
 Check(selected is AmdGpuMonitor, "Radeon selection");
 var amdVm = new HardwareViewModel(amd, selected.Scope);
 amdVm.UpdateCpuPower(PowerReading.FromWatts(45));
@@ -113,7 +113,7 @@ var zero = PowerReading.FromWatts(0);
 var integratedAmd = new DeviceInfo("AMD", "Radeon Graphics", true);
 foreach (var system in new[] { hardware, amd, arc })
 {
-    using var expected = MonitorSelector.CreateGpu(system);
+    using var expected = MonitorSelector.CreateGpu(system) ?? throw new Exception("Missing dedicated GPU provider");
     foreach (var igpu in new[] { integrated, integratedAmd })
     {
         var hybrid = system with { DisplayAdapters = new[] { igpu, system.DisplayAdapters[0] } };
@@ -130,6 +130,23 @@ foreach (var system in new[] { hardware, amd, arc })
 }
 Check(MonitorSelector.CreateGpu(hardware with { DisplayAdapters = new[] { integrated } }) is null,
     "No standalone iGPU polling");
+var laptop = hardware with { DisplayAdapters = new[] { integrated } };
+var laptopVm = new HardwareViewModel(laptop, GpuPowerScope.Unknown, 8);
+laptopVm.UpdateGpuPower(PowerReading.Unsupported);
+laptopVm.UpdateCpuPower(PowerReading.FromWatts(12));
+Check(laptopVm.InternalWatts == 20 && laptopVm.Availability == MonitoringAvailability.Full,
+    "Integrated graphics use package power once");
+laptopVm.UpdateCpuPower(PowerReading.Unavailable);
+CheckHidden(laptopVm);
+foreach (var uncertain in new[] { laptop with { AdapterScanComplete = false },
+    laptop with { DisplayAdapters = Array.Empty<DeviceInfo>() },
+    laptop with { DisplayAdapters = new[] { integrated, unknown } } })
+{
+    var uncertainVm = new HardwareViewModel(uncertain, GpuPowerScope.Unknown);
+    uncertainVm.UpdateCpuPower(PowerReading.FromWatts(12));
+    uncertainVm.UpdateGpuPower(PowerReading.Unsupported);
+    CheckHidden(uncertainVm);
+}
 var gold = new PowerSupply(650, "Gold");
 Check(gold.Efficiency(50) == .90 && gold.Efficiency(325) == .92, "Gold curve");
 Check(gold.Efficiency(650) == .89 && gold.Efficiency(651) is null, "Overload");

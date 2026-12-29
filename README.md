@@ -30,9 +30,9 @@ I wanted to know what I was paying to run my PC while gaming or working. I could
 
 With a dedicated GPU, WattSpent needs both CPU package and GPU board power. With integrated graphics only, it uses CPU package power because that reading can already include the GPU. There's no separate iGPU reading.
 
-WattSpent adds **35 W** by default for the motherboard, RAM, drives, fans and other internal components. It then accounts for power supply losses using 230 V EU efficiency estimates, or assumes 88% efficiency for an unknown power supply.
+WattSpent uses **35 W on desktops** and **5 W on laptops** for the motherboard, RAM, drives, fans and other components, including the built-in laptop screen. Windows identifies the device type. You can adjust the estimate under **Configuration → Other components**.
 
-On laptops, the 35 W desktop default may be too high. You can adjust **Other components** under **Configuration**. The estimate doesn't track battery charging or discharge.
+Power supply losses are based on 230 V EU efficiency estimates, or 88% efficiency for an unknown power supply. The estimate doesn't track battery charging or discharge.
 
 The session cost uses the energy recorded over time and your price per kWh. Gaps in monitoring are marked as skipped. Monitors, speakers and other separately powered devices are excluded.
 

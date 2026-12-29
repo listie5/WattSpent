@@ -23,9 +23,10 @@ public sealed record SessionEntry(DateTimeOffset Started, double Seconds, double
             return $"{(int)time.TotalHours:00}:{time.Minutes:00}:{time.Seconds:00}";
         }
     }
+    private string CurrencyLabel => Currency == "OWN" ? "Own currency" : Currency;
     [JsonIgnore]
     public string Totals => Seconds > 0
-        ? $"{Energy:F6} kWh   ·   {Energy * Rate:F4} {Currency}   ·   {Rate} {Currency}/kWh"
+        ? $"{Energy:F6} kWh   ·   {Energy * Rate:F4} {CurrencyLabel}   ·   {Rate} {CurrencyLabel}/kWh"
         : "No measured intervals";
     [JsonIgnore]
     public string Power => (Seconds > 0 ? $"Average {Average:F1} W   ·   " : "")

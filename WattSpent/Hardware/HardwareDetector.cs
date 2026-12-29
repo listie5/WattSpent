@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security;
 using Microsoft.Win32;
 
@@ -14,10 +15,20 @@ public sealed record HardwareSnapshot(
 {
     // Unknown adapters stay in the coverage check until positively identified.
     public IEnumerable<DeviceInfo> BoardCandidates => DisplayAdapters.Where(a => !a.IsIntegrated);
+    public bool IntegratedOnly => AdapterScanComplete && DisplayAdapters.Count > 0 && !BoardCandidates.Any();
 }
 
 public static class HardwareDetector
 {
+    [DllImport("powrprof.dll", ExactSpelling = true)]
+    private static extern int PowerDeterminePlatformRoleEx(uint version);
+
+    public static bool IsMobile()
+    {
+        const int mobile = 2, slate = 8;
+        return PowerDeterminePlatformRoleEx(2) is mobile or slate;
+    }
+
     private const string CpuKey = @"HARDWARE\DESCRIPTION\System\CentralProcessor\0";
     private const string BiosKey = @"HARDWARE\DESCRIPTION\System\BIOS";
 
