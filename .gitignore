@@ -1,0 +1,10 @@
+# .NET build outputs
+[Bb]in/
+[Oo]bj/
+
+# Visual Studio workspace and per-user settings
+.vs/
+*.user
+*.suo
+*.rsuser
+*.sln.docstates

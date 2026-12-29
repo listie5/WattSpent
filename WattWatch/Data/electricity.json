@@ -1,0 +1,64 @@
+{
+  "Sources": {
+    "Eurostat": {
+      "Label": "Eurostat · Jan–Jun 2026 · all household bands, taxes included",
+      "Url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/nrg_pc_204?lang=en&currency=NAC&tax=I_TAX&unit=KWH&time=2026-S1&nrg_cons=TOT_KWH"
+    },
+    "ElCom": {
+      "Label": "ElCom · 2026 household median",
+      "Url": "https://www.elcom.admin.ch/de/faq-stromtarife"
+    },
+    "DESNZ": {
+      "Label": "UK DESNZ · 2026 provisional bill including standing charges (£1,061 / 3,400 kWh)",
+      "Url": "https://assets.publishing.service.gov.uk/media/6b2299f2151adcdc01d0c938/Quarterly_Energy_Prices_December_2026.pdf#page=6"
+    },
+    "Ukraine": {
+      "Label": "Ukrainian government · standard tariff through April 2027",
+      "Url": "https://www.kmu.gov.ua/news/taryfy-na-elektroenerhiiu-dlia-naselennia-zalyshatsia-nezminnymy-rishennia-uriadu"
+    }
+  },
+  "Countries": [
+    {"Name":"Albania","Currency":"ALL","Rate":11.4,"Source":"Eurostat"},
+    {"Name":"Austria","Currency":"EUR","Rate":0.3255,"Source":"Eurostat"},
+    {"Name":"Belgium","Currency":"EUR","Rate":0.3602,"Source":"Eurostat"},
+    {"Name":"Bosnia and Herzegovina","Currency":"BAM","Rate":0.202,"Source":"Eurostat"},
+    {"Name":"Bulgaria","Currency":"EUR","Rate":0.1338,"Source":"Eurostat"},
+    {"Name":"Croatia","Currency":"EUR","Rate":0.1877,"Source":"Eurostat"},
+    {"Name":"Cyprus","Currency":"EUR","Rate":0.2782,"Source":"Eurostat"},
+    {"Name":"Czechia","Currency":"CZK","Rate":6.7234,"Source":"Eurostat"},
+    {"Name":"Denmark","Currency":"DKK","Rate":1.749,"Source":"Eurostat"},
+    {"Name":"Estonia","Currency":"EUR","Rate":0.2067,"Source":"Eurostat"},
+    {"Name":"Finland","Currency":"EUR","Rate":0.2274,"Source":"Eurostat"},
+    {"Name":"France","Currency":"EUR","Rate":0.2391,"Source":"Eurostat"},
+    {"Name":"Georgia","Currency":"GEL","Rate":0.2206,"Source":"Eurostat"},
+    {"Name":"Germany","Currency":"EUR","Rate":0.3807,"Source":"Eurostat"},
+    {"Name":"Greece","Currency":"EUR","Rate":0.2584,"Source":"Eurostat"},
+    {"Name":"Hungary","Currency":"HUF","Rate":44.3379,"Source":"Eurostat"},
+    {"Name":"Iceland","Currency":"ISK","Rate":27.0288,"Source":"Eurostat"},
+    {"Name":"Ireland","Currency":"EUR","Rate":0.3921,"Source":"Eurostat"},
+    {"Name":"Italy","Currency":"EUR","Rate":0.3579,"Source":"Eurostat"},
+    {"Name":"Kosovo","Currency":"EUR","Rate":0.0943,"Source":"Eurostat"},
+    {"Name":"Latvia","Currency":"EUR","Rate":0.2625,"Source":"Eurostat"},
+    {"Name":"Liechtenstein","Currency":"CHF","Rate":0.2715,"Source":"Eurostat"},
+    {"Name":"Lithuania","Currency":"EUR","Rate":0.2233,"Source":"Eurostat"},
+    {"Name":"Luxembourg","Currency":"EUR","Rate":0.1996,"Source":"Eurostat"},
+    {"Name":"Malta","Currency":"EUR","Rate":0.1471,"Source":"Eurostat"},
+    {"Name":"Moldova","Currency":"MDL","Rate":3.6826,"Source":"Eurostat"},
+    {"Name":"Montenegro","Currency":"EUR","Rate":0.1105,"Source":"Eurostat"},
+    {"Name":"Netherlands","Currency":"EUR","Rate":0.237,"Source":"Eurostat"},
+    {"Name":"North Macedonia","Currency":"MKD","Rate":7.4792,"Source":"Eurostat"},
+    {"Name":"Norway","Currency":"NOK","Rate":1.3582,"Source":"Eurostat"},
+    {"Name":"Poland","Currency":"PLN","Rate":1.3281,"Source":"Eurostat"},
+    {"Name":"Portugal","Currency":"EUR","Rate":0.2541,"Source":"Eurostat"},
+    {"Name":"Romania","Currency":"RON","Rate":1.4573,"Source":"Eurostat"},
+    {"Name":"Serbia","Currency":"RSD","Rate":15.6195,"Source":"Eurostat"},
+    {"Name":"Slovakia","Currency":"EUR","Rate":0.2021,"Source":"Eurostat"},
+    {"Name":"Slovenia","Currency":"EUR","Rate":0.2111,"Source":"Eurostat"},
+    {"Name":"Spain","Currency":"EUR","Rate":0.2739,"Source":"Eurostat"},
+    {"Name":"Sweden","Currency":"SEK","Rate":2.6849,"Source":"Eurostat"},
+    {"Name":"Switzerland","Currency":"CHF","Rate":0.277,"Source":"ElCom"},
+    {"Name":"Türkiye","Currency":"TRY","Rate":3.5289,"Source":"Eurostat"},
+    {"Name":"Ukraine","Currency":"UAH","Rate":4.32,"Source":"Ukraine"},
+    {"Name":"United Kingdom","Currency":"GBP","Rate":0.3121,"Source":"DESNZ"}
+  ]
+}

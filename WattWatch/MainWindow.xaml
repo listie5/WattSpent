@@ -1,0 +1,303 @@
+<Window x:Class="WattWatch.MainWindow"
+    Icon="Assets/WattWatch.ico"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="WattWatch" Width="820" Height="820" MinWidth="580" MinHeight="460"
+    Background="{DynamicResource ApplicationBackgroundBrush}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontFamily="Segoe UI Variable Text, Segoe UI"
+    FontSize="14" Typography.NumeralAlignment="Tabular" UseLayoutRounding="True">
+    <Window.Resources>
+        <sys:String xmlns:sys="clr-namespace:System;assembly=mscorlib" x:Key="AllowanceDescription">WattWatch uses 35 W for an average gaming PC’s motherboard, RAM, storage, fans, lighting and other internal devices. Actual use varies with hardware and workload. This is a rough default. For comparison, see Igor’sLAB’s Gigabyte B550 Vision D review, page 3 (power measurements).</sys:String>
+        <SolidColorBrush x:Key="Teal" Color="#007780"/>
+        <sys:String xmlns:sys="clr-namespace:System;assembly=mscorlib" x:Key="CostDescription">WattWatch estimates the PC’s electricity cost using your selected rate, CPU and GPU readings, and estimates for other components and power supply losses. Monitors, speakers and other devices with their own power supply are excluded.</sys:String>
+        <Style x:Key="InfoButton" TargetType="ToggleButton">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="150"/>
+            <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border Background="Transparent">
+                            <Border x:Name="Circle" Width="16" Height="16" CornerRadius="8"
+                                    BorderBrush="{DynamicResource Teal}" BorderThickness="1">
+                                <TextBlock Text="i" FontFamily="Segoe UI" FontSize="11" FontWeight="Bold"
+                                           Foreground="{DynamicResource Teal}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Circle" Property="Background" Value="#300DAEAF"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Circle" Property="Background" Value="#540DAEAF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Section" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,16,0,0"/>
+        </Style>
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Teal}"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style x:Key="Metric" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="Primary" TargetType="TextBlock" BasedOn="{StaticResource Metric}">
+            <Setter Property="Foreground" Value="{DynamicResource Teal}"/>
+            <Setter Property="FontSize" Value="36"/>
+        </Style>
+        <Style x:Key="Note" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Rule" TargetType="Border">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Background" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+            <Setter Property="Margin" Value="0,16,0,0"/>
+        </Style>
+    </Window.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="24,20" MaxWidth="1024">
+        <DockPanel Margin="0,0,0,12">
+          <Button DockPanel.Dock="Right" Style="{StaticResource TealButton}" Content="Minimise to tray"
+                  VerticalAlignment="Center" Click="MinimiseToTray"
+                  ToolTip="Keep monitoring in the background. Click the WattWatch tray icon to restore."/>
+          <Image Source="Assets/Mascot.png" Width="44" Height="44" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <TextBlock Text="WattWatch" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0"/>
+        </DockPanel>
+        <UniformGrid Columns="2">
+          <StackPanel>
+            <TextBlock Height="24" Padding="0,2,0,0" Text="Estimated wall power" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <TextBlock x:Name="Wall" Text="—" Style="{StaticResource Primary}"/>
+          </StackPanel>
+          <StackPanel>
+            <WrapPanel>
+              <TextBlock x:Name="CostLabel" Text="Estimated session cost" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+              <ToggleButton x:Name="CostInfo" Click="ToggleHelp" Style="{StaticResource InfoButton}"
+                            AutomationProperties.Name="About estimated session cost">
+                <ToggleButton.ToolTip>
+                  <TextBlock MaxWidth="310" TextWrapping="Wrap" Text="{StaticResource CostDescription}"/>
+                </ToggleButton.ToolTip>
+              </ToggleButton>
+            </WrapPanel>
+            <TextBlock x:Name="Cost" Text="—" Style="{StaticResource Primary}"/>
+          </StackPanel>
+        </UniformGrid>
+        <TextBlock x:Name="CostHelp" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{StaticResource CostDescription}"/>
+        <DockPanel Margin="0,8,0,0">
+          <Button Style="{StaticResource TealButton}" DockPanel.Dock="Right" x:Name="Toggle" Click="ToggleSession" Content="Start session"
+                  IsEnabled="False" MinWidth="144" Padding="16,8" FontWeight="SemiBold"/>
+          <TextBlock Text="{Binding MonitoringStatus, FallbackValue='Detecting hardware…'}"
+                     VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+        </DockPanel>
+
+        <Border Style="{StaticResource Rule}"/>
+        <StackPanel Style="{StaticResource Section}">
+          <DockPanel>
+            <TextBlock Text="Hardware" Style="{StaticResource Heading}"/>
+            <TextBlock Text="Power" HorizontalAlignment="Right" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+          </DockPanel>
+          <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+                  <DockPanel Margin="0,4">
+                    <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold" MaxWidth="144"
+                               TextWrapping="Wrap" TextAlignment="Right">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Text" Value="{Binding Reading}"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Component}" Value="CPU package">
+                              <Setter Property="Text" Value="{Binding DataContext.CpuPower, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Component}" Value="GPU">
+                              <Setter Property="Text" Value="{Binding DataContext.GpuPower, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Width="136" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Text" Value="{Binding Component}"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Component}" Value="GPU">
+                              <Setter Property="Text" Value="{Binding DataContext.GpuLabel, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Text="{Binding Name}" ToolTip="{Binding Manufacturer}" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                  </DockPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="{Binding Status}" Style="{StaticResource Note}"/>
+          <TextBlock Text="{Binding GpuProviderNote}" Style="{StaticResource Note}"/>
+          <DockPanel Margin="0,4">
+            <TextBlock Text="Other components (estimated)" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <TextBlock Text="{Binding AllowancePower}" HorizontalAlignment="Right"/>
+          </DockPanel>
+          <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+          <DockPanel Margin="0,4,0,0">
+            <TextBlock Text="PSU losses (estimated)" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <TextBlock x:Name="Losses" HorizontalAlignment="Right"/>
+          </DockPanel>
+          <WrapPanel Margin="0,12,0,0" TextElement.Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+            <TextBlock Margin="0,0,20,0" Text="{Binding CombinedPower, StringFormat=CPU + GPU  {0}}"/>
+            <TextBlock Margin="0,0,20,0" Text="{Binding EstimatedInternalPower, StringFormat=Internal (est.)  {0}}"/>
+            <TextBlock x:Name="SupplyInfo" TextWrapping="Wrap"/>
+          </WrapPanel>
+        </StackPanel>
+
+        <Border Style="{StaticResource Rule}"/>
+        <StackPanel Style="{StaticResource Section}">
+          <DockPanel Margin="0,0,0,6">
+            <Button Style="{StaticResource TealButton}" DockPanel.Dock="Right" Content="History" Click="ShowHistory" MinWidth="76"/>
+            <TextBlock x:Name="SessionTitle" Text="Session" Style="{StaticResource Heading}"/>
+          </DockPanel>
+          <TextBlock x:Name="HistoryNotice" Style="{StaticResource Note}"/>
+          <UniformGrid Columns="5">
+            <StackPanel>
+              <TextBlock Text="Duration" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+              <TextBlock x:Name="DurationValue" Text="—" Style="{StaticResource Metric}"/>
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Text="Energy (kWh)" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+              <TextBlock x:Name="Energy" Text="—" Style="{StaticResource Metric}"/>
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Text="Average" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+              <TextBlock x:Name="Average" Text="—" Style="{StaticResource Metric}"/>
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Text="Sampled peak" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+              <TextBlock x:Name="Peak" Text="—" Style="{StaticResource Metric}"/>
+            </StackPanel>
+            <StackPanel>
+              <TextBlock x:Name="SessionCostLabel" Text="Est. cost" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding Text, ElementName=Cost, Mode=OneWay}" Style="{StaticResource Metric}"/>
+            </StackPanel>
+          </UniformGrid>
+          <TextBlock x:Name="SessionRate" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+          <TextBlock x:Name="Limitations" Style="{StaticResource Note}"/>
+        </StackPanel>
+
+        <Border Style="{StaticResource Rule}"/>
+        <StackPanel Style="{StaticResource Section}">
+          <DockPanel>
+            <Button Style="{StaticResource TealButton}" DockPanel.Dock="Right" x:Name="ResetButton" Content="Reset settings" Click="ResetSettings"/>
+            <TextBlock Text="Configuration" Style="{StaticResource Heading}"/>
+          </DockPanel>
+          <DockPanel Margin="0,3">
+            <Button Style="{StaticResource TealButton}" DockPanel.Dock="Right" x:Name="RateEdit" Click="ToggleEditor" Content="Edit"
+                    Width="76" AutomationProperties.Name="Edit electricity rate"/>
+            <TextBlock Width="136" Text="Electricity" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <TextBlock x:Name="RateSummary" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+          </DockPanel>
+          <Grid x:Name="RateEditor" Margin="0,8,0,12">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="1.2*"/>
+              <ColumnDefinition Width="1.2*"/>
+              <ColumnDefinition/>
+            </Grid.ColumnDefinitions>
+            <StackPanel><TextBlock Text="Rate source"/><ComboBox Margin="0,5,10,0" x:Name="Provider"/></StackPanel>
+            <StackPanel Grid.Column="1" x:Name="CountryPanel">
+              <TextBlock Text="Country"/>
+              <ComboBox Margin="0,5,10,0" x:Name="Country" DisplayMemberPath="Name" SelectedValuePath="Name"
+                        IsEditable="True" IsTextSearchEnabled="False" StaysOpenOnEdit="True"
+                        TextSearch.TextPath="Name" MaxDropDownHeight="360" ToolTip="Type a country name to search"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" x:Name="CurrencyPanel">
+              <TextBlock Text="Currency"/>
+              <ComboBox Margin="0,5,10,0" x:Name="ManualCurrency" MaxDropDownHeight="320" IsEditable="True"
+                        IsTextSearchEnabled="False" StaysOpenOnEdit="True" ToolTip="Type a currency code to search"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2"><TextBlock x:Name="PriceLabel"/><TextBox x:Name="Price" VerticalContentAlignment="Center" Margin="0,5,10,0"/></StackPanel>
+          </Grid>
+          <DockPanel Margin="0,3">
+            <Button Style="{StaticResource TealButton}" DockPanel.Dock="Right" x:Name="SupplyEdit" Click="ToggleEditor" Content="Edit"
+                    Width="76" AutomationProperties.Name="Edit power supply"/>
+            <TextBlock Width="136" Text="Power supply" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <TextBlock x:Name="SupplySummary" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+          </DockPanel>
+          <Grid x:Name="SupplyEditor" Margin="0,8,0,12">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="1.2*"/>
+              <ColumnDefinition Width="1.2*"/>
+              <ColumnDefinition/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+              <TextBlock Text="PSU watts"/>
+              <ComboBox Margin="0,5,10,0" x:Name="Rating"/>
+              <TextBox x:Name="CustomRating" VerticalContentAlignment="Center"
+                       Margin="0,6,10,0" AutomationProperties.Name="Custom PSU watts">
+                <TextBox.Style>
+                  <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding SelectedItem, ElementName=Rating}" Value="Custom">
+                        <Setter Property="Visibility" Value="Visible"/>
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBox.Style>
+              </TextBox>
+            </StackPanel>
+            <StackPanel Grid.Column="1" x:Name="GradePanel">
+              <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding SelectedItem, ElementName=Rating}" Value="I don't know">
+                      <Setter Property="Visibility" Value="Collapsed"/>
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </StackPanel.Style>
+              <TextBlock Text="80 PLUS"/><ComboBox Margin="0,5,10,0" x:Name="Grade"/>
+            </StackPanel>
+          </Grid>
+          <DockPanel Margin="0,3">
+            <Button Style="{StaticResource TealButton}" DockPanel.Dock="Right" x:Name="AllowanceEdit" Click="ToggleEditor" Content="Edit"
+                    Width="76" AutomationProperties.Name="Edit other component power"/>
+            <TextBlock Width="136" Text="Other components" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <TextBlock x:Name="AllowanceSummary" VerticalAlignment="Center"/>
+            <ToggleButton x:Name="AllowanceInfo" Click="ToggleHelp" Style="{StaticResource InfoButton}"
+                          HorizontalAlignment="Left" AutomationProperties.Name="About other components">
+              <ToggleButton.ToolTip>
+                <TextBlock MaxWidth="310" TextWrapping="Wrap" Text="{StaticResource AllowanceDescription}"/>
+              </ToggleButton.ToolTip>
+            </ToggleButton>
+          </DockPanel>
+          <TextBlock x:Name="AllowanceHelp" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                     Text="{StaticResource AllowanceDescription}"/>
+          <Grid x:Name="AllowanceEditor" Visibility="Collapsed" Margin="136,4,0,4">
+            <StackPanel Orientation="Horizontal">
+              <TextBox x:Name="AllowanceInput" Width="96" AutomationProperties.Name="Other components in watts"/>
+              <TextBlock Text="W" Margin="8,0" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+        <TextBlock x:Name="Hint" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,6,0,0"/>
+        <TextBlock x:Name="Notice" Style="{StaticResource Note}"/>
+      </StackPanel>
+    </ScrollViewer>
+</Window>

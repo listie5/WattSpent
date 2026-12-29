@@ -1,0 +1,537 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using WattWatch.Core.Calculations;
+using WattWatch.ViewModels;
+
+namespace WattWatch;
+
+public partial class MainWindow
+{
+    private const string Unknown = "I don't know";
+    private const string Custom = "Custom";
+    private const string Manual = "Manual rate";
+    private readonly string _settingsPath;
+    private record Settings(string Provider, string Price, string Rating, string Grade, string? Country = null,
+        string? ManualCurrency = null, string? ManualPrice = null, string? CustomWatts = null,
+        int? AllowanceWatts = null);
+    private int _allowanceWatts = (int)ComponentPowerCalculator.DefaultAllowanceWatts;
+    private record Tariff(string Name, string Currency, double? Rate, string Source);
+    private record SourceInfo(string Label, string Url);
+    private record PriceTable(Dictionary<string, SourceInfo> Sources, Tariff[] Countries);
+    private PriceTable _table = new(new(), []);
+    private readonly Dictionary<string, double> _presets = new();
+    private Tariff Current { get; set; } = null!;
+    private string _manualPrice = "";
+    private bool IsManual => Provider.SelectedIndex == 0;
+    private string CurrencyCode => (string?)ManualCurrency.SelectedItem ?? _lastCurrency;
+    private string _lastCurrency = "CZK";
+    private string Currency => (IsManual ? CurrencyCode : Current.Currency) switch
+    {
+        "CZK" => "Kč", "EUR" => "€", "GBP" => "£", "PLN" => "zł",
+        "UAH" => "₴", "TRY" => "₺", var code => code
+    };
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private double _cpuAt = -10, _gpuAt = -10, _started;
+    private bool _suspended;
+    private Session? _active;
+    private Dictionary<string, double> _rates = new();
+    private bool _changingPrice;
+
+    private T? Load<T>(string path) where T : class
+    {
+        try
+        {
+            return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path)) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Notice.Text = $"Could not load {Path.GetFileName(path)}. Check the file.";
+            return null;
+        }
+    }
+
+    private T? LoadBundledData<T>(string name) where T : class
+    {
+        try
+        {
+            using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream($"Data.{name}")
+                ?? throw new FileNotFoundException(name);
+            return JsonSerializer.Deserialize<T>(stream);
+        }
+        catch (Exception ex) when (ex is IOException or JsonException)
+        {
+            Notice.Text = $"Could not load bundled {name}.";
+            return null;
+        }
+    }
+
+    private void InitializeDashboard()
+    {
+        var saved = Load<Settings>(_settingsPath);
+        _rates = LoadBundledData<Dictionary<string, double>>("providers.json") ?? new();
+        var table = LoadBundledData<PriceTable>("electricity.json");
+        if (table is { Countries.Length: > 0, Sources: not null } &&
+            table.Countries.All(c => c is { Name.Length: > 0, Currency.Length: 3, Rate: > 0 and <= 1_000_000,
+                Source: not null } && table.Sources.GetValueOrDefault(c.Source) != null))
+            _table = table;
+        else
+        {
+            Notice.Text = "Country data unavailable. Enter a manual Czech rate.";
+            _table = new(new(), [new Tariff("Czechia", "CZK", null, "")]);
+        }
+        Country.ItemsSource = _table.Countries;
+        Country.SelectedValue = saved?.Country ?? "Czechia";
+        if (Country.SelectedIndex < 0)
+        {
+            Country.SelectedIndex = 0;
+            saved = null;
+        }
+        Current = (Tariff)Country.SelectedItem;
+        Rating.ItemsSource = new[] { Unknown, "400","450","500","550","600","650","700","750",
+            "800","850","900","1000","1200","1500","1600", Custom };
+        CustomRating.Text = saved?.CustomWatts ?? "";
+        Rating.SelectedItem = saved?.Rating;
+        if (Rating.SelectedIndex < 0)
+        {
+            if (ParseWattage(saved?.Rating) is int watts)
+            {
+                Rating.SelectedItem = Custom;
+                CustomRating.Text = watts.ToString(CultureInfo.InvariantCulture);
+            }
+            else Rating.SelectedItem = Unknown;
+        }
+        Grade.ItemsSource = PowerSupply.Curves.Keys;
+        Grade.SelectedItem = saved?.Grade ?? "Gold";
+
+        ManualCurrency.ItemsSource = _table.Countries.Select(c => c.Currency).Distinct().Order().ToArray();
+        ManualCurrency.SelectedItem = saved?.ManualCurrency ?? Current.Currency;
+        if (ManualCurrency.SelectedIndex < 0) ManualCurrency.SelectedItem = Current.Currency;
+        _manualPrice = saved?.ManualPrice ?? (saved?.Provider == Manual ? saved.Price : "");
+        _lastCurrency = (string)ManualCurrency.SelectedItem;
+        ManualCurrency.SelectionChanged += (_, _) =>
+        {
+            if (ManualCurrency.SelectedItem is string code) _lastCurrency = code;
+            UpdateRateLabels();
+            RefreshSettings();
+        };
+        Provider.SelectionChanged += (_, _) =>
+        {
+            if (Provider.SelectedIndex < 0) return;
+            UpdateRateLabels();
+            _changingPrice = true;
+            Price.Text = IsManual ? _manualPrice :
+                _presets[(string)Provider.SelectedItem].ToString(CultureInfo.CurrentCulture);
+            _changingPrice = false;
+            RefreshSettings();
+        };
+        Price.TextChanged += (_, _) =>
+        {
+            if (!_changingPrice)
+            {
+                _manualPrice = Price.Text;
+                if (!IsManual)
+                {
+                    ManualCurrency.SelectedItem = Current.Currency;
+                    Provider.SelectedIndex = 0;
+                }
+            }
+            RefreshSettings();
+        };
+        Country.SelectionChanged += (_, _) =>
+        {
+            if (Country.SelectedItem is Tariff match)
+            {
+                Current = match;
+                SelectCountry();
+            }
+            else RefreshSettings();
+        };
+        EnableSearch(Country);
+        EnableSearch(ManualCurrency);
+        SelectCountry(saved?.Provider ?? Manual);
+        Rating.SelectionChanged += (_, _) => RefreshSettings();
+        CustomRating.TextChanged += (_, _) => RefreshSettings();
+        Grade.SelectionChanged += (_, _) => RefreshSettings();
+
+        if (saved?.AllowanceWatts is >= 0 and int wattsSaved) _allowanceWatts = wattsSaved;
+        AllowanceInput.TextChanged += (_, _) =>
+        {
+            if (TryAllowance(out int watts))
+            {
+                _allowanceWatts = watts;
+                if (DataContext is HardwareViewModel model) model.UpdateAllowance(watts);
+            }
+            AllowanceSummary.Text = $"{_allowanceWatts} W";
+            RefreshSettings();
+        };
+        AllowanceInput.Text = _allowanceWatts.ToString(CultureInfo.InvariantCulture);
+        SetEditor(RateEditor, RateEdit, Rate() is null);
+        SetEditor(SupplyEditor, SupplyEdit, saved is null || Supply() is null);
+        _timer.Tick += (_, _) => RefreshPower();
+        _timer.Start();
+        RefreshSettings();
+    }
+
+    private void ResetSettings(object sender, RoutedEventArgs e)
+    {
+        if (_active != null || MessageBox.Show(this,
+            "Reset electricity, power supply and other component settings? Session history will be kept.",
+            "Reset settings", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)
+            != MessageBoxResult.Yes) return;
+
+        RestoreDefaults();
+    }
+
+    private void RestoreDefaults()
+    {
+        Country.SelectedValue = "Czechia";
+        if (Country.SelectedIndex < 0) Country.SelectedIndex = 0;
+        ManualCurrency.SelectedItem = Current.Currency;
+        _manualPrice = "";
+        SelectCountry(Manual);
+        Rating.SelectedItem = Unknown;
+        CustomRating.Clear();
+        Grade.SelectedItem = "Gold";
+        AllowanceInput.Text = ComponentPowerCalculator.DefaultAllowanceWatts.ToString(CultureInfo.InvariantCulture);
+        SetEditor(SupplyEditor, SupplyEdit, false);
+        SetEditor(AllowanceEditor, AllowanceEdit, false);
+        SetEditor(RateEditor, RateEdit, true);
+        SaveSettings();
+        Price.Focus();
+    }
+
+    private bool TryAllowance(out int watts) =>
+        int.TryParse(AllowanceInput.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out watts);
+
+    private static void SetEditor(Grid editor, Button button, bool open)
+    {
+        editor.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        button.Content = open ? "Done" : "Edit";
+        if (open && editor.IsLoaded) editor.BringIntoView();
+    }
+
+    private void ToggleHelp(object sender, RoutedEventArgs e)
+    {
+        var button = (ToggleButton)sender;
+        var help = button == CostInfo ? CostHelp : AllowanceHelp;
+        bool expanded = button.IsChecked == true;
+        ToolTipService.SetIsEnabled(button, !expanded);
+        help.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+        if (expanded) help.BringIntoView();
+    }
+
+    private void ToggleEditor(object sender, RoutedEventArgs e)
+    {
+        var editor = sender == RateEdit ? RateEditor : sender == SupplyEdit ? SupplyEditor : AllowanceEditor;
+        bool opening = editor.Visibility != Visibility.Visible;
+        if (!opening && editor == AllowanceEditor && !TryAllowance(out _))
+        {
+            AllowanceInput.Focus();
+            return;
+        }
+        if (!opening && ((editor == RateEditor && Rate() is null) || (editor == SupplyEditor && Supply() is null)))
+        {
+            if (editor == RateEditor) Price.Focus();
+            else if (Rating.SelectedItem is Custom && ParseWattage(CustomRating.Text) is null) CustomRating.Focus();
+            else Grade.Focus();
+            return;
+        }
+        SetEditor(editor, (Button)sender, opening);
+        if (opening && editor == AllowanceEditor)
+        {
+            AllowanceInput.Focus();
+            AllowanceInput.SelectAll();
+        }
+        if (!opening) SaveSettings();
+    }
+
+    private static void OpenOnEditorClick(ComboBox box)
+    {
+        // WPF can handle the first click while moving focus into an editable ComboBox.
+        box.AddHandler(Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler((_, e) =>
+        {
+            if (e.ChangedButton != MouseButton.Left || box.IsDropDownOpen ||
+                box.Template.FindName("PART_EditableTextBox", box) is not TextBox editor ||
+                e.OriginalSource is not Visual source ||
+                (source != editor && !editor.IsAncestorOf(source))) return;
+
+            e.Handled = true;
+            editor.Focus();
+            box.IsDropDownOpen = true;
+            editor.SelectAll();
+        }), handledEventsToo: true);
+    }
+
+    private static void EnableSearch(ComboBox box)
+    {
+        static string Label(object item) => item is Tariff tariff ? tariff.Name : (string)item;
+        object last = box.SelectedItem;
+        bool changing = false;
+        box.SelectionChanged += (_, _) =>
+        {
+            if (box.SelectedItem != null) last = box.SelectedItem;
+        };
+
+        box.ApplyTemplate();
+        var editor = (TextBox)box.Template.FindName("PART_EditableTextBox", box);
+        OpenOnEditorClick(box);
+
+        editor.TextChanged += (_, _) =>
+        {
+            if (changing || (box.SelectedItem != null && editor.Text == Label(box.SelectedItem))) return;
+            string query = editor.Text;
+            int caret = editor.CaretIndex;
+            changing = true;
+            try
+            {
+                box.SelectedIndex = -1;
+                box.Items.Filter = item => Label(item).StartsWith(query, StringComparison.OrdinalIgnoreCase);
+                if (editor.IsKeyboardFocused) box.IsDropDownOpen = true;
+                box.Text = editor.Text = query;
+                editor.CaretIndex = caret;
+            }
+            finally { changing = false; }
+        };
+
+        void EndSearch()
+        {
+            if (changing || box.Items.Filter is null) return;
+            changing = true;
+            try
+            {
+                box.Items.Filter = null;
+                box.SelectedItem = last;
+                box.Text = Label(last);
+            }
+            finally { changing = false; }
+        }
+
+        box.DropDownClosed += (_, _) => EndSearch();
+        box.LostKeyboardFocus += (_, _) =>
+        {
+            if (!box.IsDropDownOpen && !box.IsKeyboardFocusWithin) EndSearch();
+        };
+    }
+
+    private void UpdateRateLabels()
+    {
+        CountryPanel.Visibility = IsManual ? Visibility.Collapsed : Visibility.Visible;
+        CurrencyPanel.Visibility = IsManual ? Visibility.Visible : Visibility.Collapsed;
+        PriceLabel.Text = $"{Currency} / kWh";
+        if (SessionRate.Text.Length == 0) UpdateCostLabels();
+    }
+
+    private void UpdateCostLabels()
+    {
+        CostLabel.Text = $"Estimated session cost ({Currency})";
+        SessionCostLabel.Text = $"Est. cost ({Currency})";
+    }
+
+    private void SelectCountry(string? source = null)
+    {
+        Provider.Items.Clear();
+        _presets.Clear();
+        Provider.Items.Add(Manual);
+        if (Current.Rate is double rate)
+        {
+            var label = Current.Source switch
+            {
+                "ElCom" => "National median",
+                "Ukraine" => "Standard tariff",
+                "DESNZ" => "Bill estimate",
+                _ => "National average"
+            };
+            _presets.Add(label, rate);
+        }
+        // Existing provider entries are in CZK and must never carry over to another currency.
+        if (Current.Currency == "CZK")
+            foreach (var (name, price) in _rates)
+                if (!string.IsNullOrWhiteSpace(name) && name != Manual && price is >= 0 and <= 1_000_000)
+                    _presets.TryAdd(name, price);
+        foreach (var name in _presets.Keys) Provider.Items.Add(name);
+        Provider.SelectedItem = source is null
+            ? (Current.Rate.HasValue ? Provider.Items[1] : Manual)
+            : Provider.Items.Contains(source) ? source : Manual;
+        RefreshSettings();
+    }
+
+    private void SaveSettings()
+    {
+        if (Supply() is null || (!string.IsNullOrWhiteSpace(Price.Text) && Rate() is null)) return;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
+            var settings = new Settings((string)Provider.SelectedItem, Price.Text, (string)Rating.SelectedItem,
+                Grade.SelectedItem as string ?? "Gold", Current.Name,
+                CurrencyCode, _manualPrice, ParseWattage(CustomRating.Text)?.ToString(CultureInfo.InvariantCulture),
+                _allowanceWatts);
+            File.WriteAllText(_settingsPath + ".tmp", JsonSerializer.Serialize(settings));
+            File.Move(_settingsPath + ".tmp", _settingsPath, true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Notice.Text = "Settings could not be saved.";
+        }
+    }
+
+    private double? Rate() =>
+        double.TryParse(Price.Text.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint,
+            CultureInfo.InvariantCulture, out var rate) && rate is >= 0 and <= 1_000_000 ? rate : null;
+
+    private PowerSupply? Supply()
+    {
+        var rating = (string?)Rating.SelectedItem;
+        if (rating == Unknown) return new PowerSupply(0, "");
+        return ParseWattage(rating == Custom ? CustomRating.Text : rating) is int watts &&
+            Grade.SelectedItem is string grade
+            ? new PowerSupply(watts, grade) : null;
+    }
+
+    private static int? ParseWattage(string? text) =>
+        int.TryParse(text?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int watts) && watts > 0
+            ? watts : null;
+
+    private void HandleSleepTransition(bool suspended)
+    {
+        _suspended = suspended;
+        if (suspended) _nextCheckpoint = 0;
+        Interlocked.Increment(ref _powerGeneration);
+        _cpuAt = _gpuAt = double.NegativeInfinity;
+        RefreshPower();
+    }
+
+    private PowerSupply? _supply;
+    private bool _canStart;
+
+    private void RefreshSettings()
+    {
+        var supply = _supply = Supply();
+        var rate = Rate();
+        bool validAllowance = TryAllowance(out _);
+        _canStart = rate.HasValue && validAllowance &&
+            (IsManual ? ManualCurrency : Country).SelectedItem != null;
+        string source = IsManual ? Manual : $"{Current.Name} · {Provider.SelectedItem}";
+        RateSummary.Text = rate is null ? "Enter a rate" : $"{rate} {Currency}/kWh  ·  {source}";
+        SupplySummary.Text = supply switch
+        {
+            null => "Check PSU settings",
+            { Watts: 0 } => "Unknown  ·  88% assumed",
+            _ => $"{supply.Watts} W  ·  80 PLUS {supply.Grade}"
+        };
+        Hint.Text = !validAllowance ? "Enter zero or a positive whole number of watts for other components."
+            : Rating.SelectedItem is Custom && ParseWattage(CustomRating.Text) is null
+            ? "Enter the PSU’s rated wattage as a positive whole number."
+            : supply is null ? "Choose a PSU rating and certification."
+            : rate is null ? "Enter your price per kWh to start."
+            : (Provider.SelectedIndex == 1 && Current.Rate.HasValue
+                ? $"{_table.Sources[Current.Source].Label}. Edit to override. "
+                : Provider.SelectedIndex > 0 ? "Provider estimate. Edit to override. " : "")
+              + (supply.Watts == 0 ? "" : "Using 230 V EU efficiency estimates.");
+
+        RefreshPower();
+    }
+
+    private bool DashboardVisible => IsVisible && WindowState != WindowState.Minimized;
+
+    private double? RefreshPower(bool render = true)
+    {
+        double now = _clock.Elapsed.TotalSeconds;
+        bool display = render && DashboardVisible;
+        if (!display && _active is null) return null;
+
+        var supply = _supply;
+        double? wall = null;
+        double? losses = null;
+        string info = _suspended ? "Monitoring paused" :
+            supply is null ? "Check PSU settings" : "Waiting for complete readings";
+        if (!_suspended && supply is not null && now - Math.Min(_cpuAt, _gpuAt) <= 3 &&
+            DataContext is HardwareViewModel { InternalWatts: double power })
+        {
+            if (supply.Efficiency(power) is double efficiency)
+            {
+                wall = power / efficiency;
+                losses = wall - power;
+                if (display)
+                {
+                    string load = supply.Watts == 0 ? "Unknown PSU" : $"Load {power / supply.Watts:P1}";
+                    info = $"{load}   ·   Est. efficiency {efficiency:P1}";
+                }
+            }
+            else info = "Above PSU rating — check wattage";
+        }
+
+        if (display)
+        {
+            (DataContext as HardwareViewModel)?.PublishReadings();
+            SupplyInfo.Text = info;
+            Losses.Text = losses.HasValue ? $"{losses:F2} W" : "—";
+            Wall.Text = wall is double watts ? $"{watts:F1} W" : "—";
+            Toggle.IsEnabled = _active != null || (_canStart && wall.HasValue);
+        }
+
+        if (_active is { } session)
+        {
+            var elapsed = now - _started;
+            session.Sample(elapsed, wall);
+            if (elapsed >= _nextCheckpoint)
+                SaveSession(session, interrupted: true);
+            if (!display) return wall;
+            var duration = TimeSpan.FromSeconds(elapsed);
+            DurationValue.Text = $"{(int)duration.TotalHours:00}:{duration.Minutes:00}:{duration.Seconds:00}";
+            Average.Text = session.Seconds > 0 ? $"{session.Average:F1} W" : "—";
+            Peak.Text = $"{session.Peak:F1} W";
+            Energy.Text = session.Seconds > 0 ? $"{session.Energy:F6}" : "—";
+            Cost.Text = session.Seconds > 0 ? $"{session.Cost:F4}" : "—";
+            if (session.Skipped > 0)
+            {
+                string skipped = session.Skipped < 0.1 ? "<0.1" : $"{session.Skipped:F1}";
+                Limitations.Text = $"Skipped time · {skipped} s  •  Energy, cost, and average power cover measured intervals only.";
+            }
+        }
+        return wall;
+    }
+
+    private void ToggleSession(object sender, RoutedEventArgs e)
+    {
+        var wall = RefreshPower();
+        if (_active is null)
+        {
+            if (!_canStart || wall is null || Rate() is not double rate) return;
+            SaveSettings();
+            _started = _clock.Elapsed.TotalSeconds;
+            _sessionStart = DateTimeOffset.Now;
+            _sessionId = Guid.NewGuid().ToString("N");
+            _nextCheckpoint = 0;
+            _active = new Session(rate);
+            Limitations.Text = "";
+            _active.Sample(0, wall);
+            SetEditor(RateEditor, RateEdit, false);
+            SetEditor(SupplyEditor, SupplyEdit, false);
+            SetEditor(AllowanceEditor, AllowanceEdit, false);
+            UpdateCostLabels();
+            SessionRate.Text = IsManual ? $"Manual rate · {rate} {Currency}/kWh"
+                : $"{Current.Name} · {Provider.SelectedItem} · {rate} {Currency}/kWh (estimate)";
+            SessionTitle.Text = "Session running";
+            Toggle.Content = "Stop session";
+        }
+        else
+        {
+            FinishSession();
+            SessionTitle.Text = "Session completed";
+            CostLabel.Text = $"Last session · estimated cost ({Currency})";
+            Toggle.Content = "Start session";
+        }
+        ResetButton.IsEnabled = RateEdit.IsEnabled = SupplyEdit.IsEnabled = AllowanceEdit.IsEnabled = _active is null;
+        RefreshPower();
+    }
+}
+
