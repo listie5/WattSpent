@@ -62,4 +62,4 @@ The application mascot was also created using AI. I understand why AI-generated 
 
 [GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.html)
 
-WattWatch — Copyright © 2026 listie5
+WattWatch - Copyright © 2026 listie5
