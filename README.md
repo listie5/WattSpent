@@ -4,7 +4,7 @@
 
 # WattWatch
 
-WattWatch is a free Windows app that estimates how much electricity your PC uses and what it costs. Start a session, minimise WattWatch to the tray, and check the total when you're done.
+How much does a night of gaming add to your electricity bill? WattWatch is a free Windows app that estimates what each PC session costs in your currency. Start a session, minimise WattWatch to the tray, and check the cost when you're done.
 
 ## Beta testers wanted
 
@@ -24,7 +24,7 @@ If you try it, please open a GitHub issue with your CPU, GPU, Windows version an
 
 ## Why I built it
 
-I wanted to know what an evening of gaming or productivity actually cost me. I could already see how many watts my CPU and GPU were using, but that still left me guessing about the rest of the PC and doing the maths myself.
+I wanted to know what I was paying to run my PC while gaming or working. I could already see how many watts my CPU and GPU were using, but I still had to estimate the rest of the PC's power draw and work out the cost myself.
 
 ## How accurate is it?
 
@@ -61,3 +61,5 @@ The application mascot was also created using AI. I understand why AI-generated 
 ## Licence
 
 [GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.html)
+
+WattWatch — Copyright © 2026 listie5
