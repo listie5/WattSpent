@@ -14,7 +14,7 @@ If you try it, please open a GitHub issue with your CPU, GPU, Windows version an
 
 ## Getting started
 
-1. Download `WattWatch-win-x64.zip` from **Releases** on GitHub.
+1. Download `WattWatch-win-x64.zip` from [**Releases**](https://github.com/listie5/WattWatch/releases) on GitHub.
 2. Extract the ZIP and open `WattWatch.exe`. The 64-bit Windows build includes .NET.
 3. Enter the price per kWh from your bill, or pick a country to use a regional estimate.
 4. Choose your power supply's wattage and 80 PLUS rating, or select **I don't know**.
