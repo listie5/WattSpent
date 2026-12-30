@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -49,11 +51,20 @@ public partial class MainWindow
     private Dictionary<string, double> _rates = new();
     private bool _changingPrice;
 
-    private T? Load<T>(string path) where T : class
+    [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]
+    [JsonSerializable(typeof(Settings))]
+    [JsonSerializable(typeof(PriceTable))]
+    [JsonSerializable(typeof(Dictionary<string, double>), TypeInfoPropertyName = "Providers")]
+    [JsonSerializable(typeof(SessionEntry))]
+    private partial class StorageJson : JsonSerializerContext { }
+
+    private T? Load<T>(string path, JsonTypeInfo<T> type) where T : class
     {
         try
         {
-            return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path)) : null;
+            if (!File.Exists(path)) return null;
+            using var stream = File.OpenRead(path);
+            return ReadJson(stream, type);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -62,13 +73,27 @@ public partial class MainWindow
         }
     }
 
-    private T? LoadBundledData<T>(string name) where T : class
+    private static T? ReadJson<T>(Stream stream, JsonTypeInfo<T> type)
+    {
+        // Keep support for BOM-marked UTF-16/32 files previously read by File.ReadAllText.
+        Span<byte> prefix = stackalloc byte[2];
+        int count = stream.ReadAtLeast(prefix, prefix.Length, throwOnEndOfStream: false);
+        stream.Position = 0;
+        if (count == 2 && prefix is [0xff, 0xfe] or [0xfe, 0xff] or [0, 0])
+        {
+            using var reader = new StreamReader(stream, leaveOpen: true);
+            return JsonSerializer.Deserialize(reader.ReadToEnd(), type);
+        }
+        return JsonSerializer.Deserialize(stream, type);
+    }
+
+    private T? LoadBundledData<T>(string name, JsonTypeInfo<T> type) where T : class
     {
         try
         {
             using var stream = typeof(MainWindow).Assembly.GetManifestResourceStream($"Data.{name}")
                 ?? throw new FileNotFoundException(name);
-            return JsonSerializer.Deserialize<T>(stream);
+            return JsonSerializer.Deserialize(stream, type);
         }
         catch (Exception ex) when (ex is IOException or JsonException)
         {
@@ -79,9 +104,9 @@ public partial class MainWindow
 
     private void InitializeDashboard()
     {
-        var saved = Load<Settings>(_settingsPath);
-        _rates = LoadBundledData<Dictionary<string, double>>("providers.json") ?? new();
-        var table = LoadBundledData<PriceTable>("electricity.json");
+        var saved = Load(_settingsPath, StorageJson.Default.Settings);
+        _rates = LoadBundledData("providers.json", StorageJson.Default.Providers) ?? new();
+        var table = LoadBundledData("electricity.json", StorageJson.Default.PriceTable);
         if (table is { Countries.Length: > 0, Sources: not null } &&
             table.Countries.All(c => c is { Name.Length: > 0, Currency.Length: 3, Rate: > 0 and <= 1_000_000,
                 Source: not null } && table.Sources.GetValueOrDefault(c.Source) != null))
@@ -381,7 +406,7 @@ public partial class MainWindow
                 Grade.SelectedItem as string ?? "Gold", Current.Name,
                 CurrencyCode, _manualPrice, ParseWattage(CustomRating.Text)?.ToString(CultureInfo.InvariantCulture),
                 _allowanceWatts, _allowanceWatts != _defaultAllowance);
-            File.WriteAllText(_settingsPath + ".tmp", JsonSerializer.Serialize(settings));
+            File.WriteAllBytes(_settingsPath + ".tmp", JsonSerializer.SerializeToUtf8Bytes(settings, StorageJson.Default.Settings));
             File.Move(_settingsPath + ".tmp", _settingsPath, true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -449,6 +474,23 @@ public partial class MainWindow
 
     private bool DashboardVisible => IsVisible && WindowState != WindowState.Minimized;
 
+    // Cache only presentation inputs. Sampling and checkpointing must run on every tick.
+    private struct DisplayValues
+    {
+        public CultureInfo? Culture;
+        public double? Wall, Losses, Peak, Average, Energy, Cost, Skipped;
+        public long? Seconds;
+    }
+
+    private DisplayValues _shown;
+
+    private static void ShowNumber(TextBlock target, ref double? previous, double? value, Func<double, string> format)
+    {
+        if (previous == value && (value.HasValue || target.Text == "—")) return;
+        previous = value;
+        target.Text = value is double number ? format(number) : "—";
+    }
+
     private double? RefreshPower(bool render = true)
     {
         double now = _clock.Elapsed.TotalSeconds;
@@ -480,9 +522,11 @@ public partial class MainWindow
         if (display)
         {
             (DataContext as HardwareViewModel)?.PublishReadings();
-            SupplyInfo.Text = info;
-            Losses.Text = losses.HasValue ? $"{losses:F2} W" : "—";
-            Wall.Text = wall is double watts ? $"{watts:F1} W" : "—";
+            if (!ReferenceEquals(_shown.Culture, CultureInfo.CurrentCulture))
+                _shown = new DisplayValues { Culture = CultureInfo.CurrentCulture };
+            if (SupplyInfo.Text != info) SupplyInfo.Text = info;
+            ShowNumber(Losses, ref _shown.Losses, losses, static n => $"{n:F2} W");
+            ShowNumber(Wall, ref _shown.Wall, wall, static n => $"{n:F1} W");
             Toggle.IsEnabled = _active != null || (_canStart && wall.HasValue);
         }
 
@@ -494,13 +538,19 @@ public partial class MainWindow
                 SaveSession(session, interrupted: true);
             if (!display) return wall;
             var duration = TimeSpan.FromSeconds(elapsed);
-            DurationValue.Text = $"{(int)duration.TotalHours:00}:{duration.Minutes:00}:{duration.Seconds:00}";
-            Average.Text = session.Seconds > 0 ? $"{session.Average:F1} W" : "—";
-            Peak.Text = $"{session.Peak:F1} W";
-            Energy.Text = session.Seconds > 0 ? $"{session.Energy:F6}" : "—";
-            Cost.Text = session.Seconds > 0 ? $"{session.Cost:F4}" : "—";
-            if (session.Skipped > 0)
+            long seconds = duration.Ticks / TimeSpan.TicksPerSecond;
+            if (_shown.Seconds != seconds)
             {
+                _shown.Seconds = seconds;
+                DurationValue.Text = $"{(int)duration.TotalHours:00}:{duration.Minutes:00}:{duration.Seconds:00}";
+            }
+            ShowNumber(Average, ref _shown.Average, session.Seconds > 0 ? session.Average : null, static n => $"{n:F1} W");
+            ShowNumber(Peak, ref _shown.Peak, session.Peak, static n => $"{n:F1} W");
+            ShowNumber(Energy, ref _shown.Energy, session.Seconds > 0 ? session.Energy : null, static n => $"{n:F6}");
+            ShowNumber(Cost, ref _shown.Cost, session.Seconds > 0 ? session.Cost : null, static n => $"{n:F4}");
+            if (session.Skipped > 0 && _shown.Skipped != session.Skipped)
+            {
+                _shown.Skipped = session.Skipped;
                 string skipped = session.Skipped < 0.1 ? "<0.1" : $"{session.Skipped:F1}";
                 Limitations.Text = $"Skipped time · {skipped} s  •  Energy, cost, and average power cover measured intervals only.";
             }
@@ -520,6 +570,7 @@ public partial class MainWindow
             _sessionId = Guid.NewGuid().ToString("N");
             _nextCheckpoint = 0;
             _active = new Session(rate);
+            _shown = default;
             Limitations.Text = "";
             _active.Sample(0, wall);
             SetEditor(RateEditor, RateEdit, false);

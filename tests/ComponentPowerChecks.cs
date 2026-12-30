@@ -63,6 +63,25 @@ Check(updates == 1, "Publish both sensors together");
 vm.UpdateGpuPower(PowerReading.FromWatts(20.004));
 vm.PublishReadings();
 Check(updates == 1, "Skip unchanged readings");
+var changed = new System.Collections.Generic.HashSet<string?>();
+vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+vm.UpdateCpuPower(PowerReading.FromWatts(12));
+vm.PublishReadings();
+Check(changed.SetEquals(["CpuPower", "CombinedPower", "EstimatedInternalPower"]), "CPU-only refresh");
+changed.Clear();
+vm.UpdateCpuPower(PowerReading.FromWatts(10.004));
+vm.UpdateGpuPower(PowerReading.Unavailable);
+vm.PublishReadings();
+Check(changed.Contains("MonitoringStatus") && changed.Contains("Availability") &&
+    changed.Contains("EstimatedInternalPower") && changed.Contains("GpuPower"), "Lost GPU reading");
+changed.Clear();
+vm.UpdateCpuPower(PowerReading.Unavailable);
+vm.UpdateGpuPower(PowerReading.FromWatts(20.004));
+vm.PublishReadings();
+Check(changed.Contains("MonitoringStatus") && !changed.Contains("Availability") &&
+    vm.MonitoringStatus.StartsWith("GPU only"), "Partial coverage changed sensors");
+vm.UpdateCpuPower(PowerReading.FromWatts(10.004));
+vm.PublishReadings();
 vm.UpdateGpuPower(PowerReading.FromWatts(20.004), GpuPowerScope.Chip);
 CheckHidden(vm);
 vm.UpdateGpuPower(PowerReading.FromWatts(20.004), GpuPowerScope.Board);

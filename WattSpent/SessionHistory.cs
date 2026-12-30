@@ -55,7 +55,7 @@ public partial class MainWindow
             Directory.CreateDirectory(SessionDirectory);
             string pending = Path.Combine(SessionDirectory, _sessionId + ".pending");
             _sessionLock ??= LockSession(pending);
-            File.WriteAllBytes(pending + ".tmp", JsonSerializer.SerializeToUtf8Bytes(entry));
+            File.WriteAllBytes(pending + ".tmp", JsonSerializer.SerializeToUtf8Bytes(entry, StorageJson.Default.SessionEntry));
             File.Move(pending + ".tmp", pending, true);
             if (!interrupted) File.Move(pending, Path.ChangeExtension(pending, ".json"));
         }
@@ -106,7 +106,7 @@ public partial class MainWindow
             if (Directory.Exists(SessionDirectory))
                 foreach (var path in Directory.EnumerateFiles(SessionDirectory, "*.json"))
                     if (Guid.TryParseExact(Path.GetFileNameWithoutExtension(path), "N", out _)
-                        && Load<SessionEntry>(path) is { } entry && entry.Seconds >= 0 && entry.Skipped >= 0
+                        && Load(path, StorageJson.Default.SessionEntry) is { } entry && entry.Seconds >= 0 && entry.Skipped >= 0
                         && entry.Seconds + entry.Skipped < TimeSpan.MaxValue.TotalSeconds)
                         entries.Add(entry with { FilePath = path });
         }
@@ -115,6 +115,7 @@ public partial class MainWindow
             HistoryNotice.Text = "Could not read session history.";
             return;
         }
-        new HistoryWindow(entries.OrderByDescending(row => row.Started).ToList()) { Owner = this }.ShowDialog();
+        entries.Sort(static (a, b) => b.Started.CompareTo(a.Started));
+        new HistoryWindow(entries) { Owner = this }.ShowDialog();
     }
 }

@@ -79,24 +79,37 @@
           <Image Source="Assets/Mascot.png" Width="44" Height="44" RenderOptions.BitmapScalingMode="HighQuality"/>
           <TextBlock Text="WattSpent" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0"/>
         </DockPanel>
-        <UniformGrid Columns="2">
-          <StackPanel>
-            <TextBlock Height="24" Padding="0,2,0,0" Text="Estimated wall power" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-            <TextBlock x:Name="Wall" Text="—" Style="{StaticResource Primary}"/>
-          </StackPanel>
-          <StackPanel>
-            <WrapPanel>
-              <TextBlock x:Name="CostLabel" Text="Estimated session cost" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="1.25*"/>
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" MinHeight="24"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="Estimated wall power" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+          <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="Session duration" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+          <WrapPanel Grid.Column="2" VerticalAlignment="Center">
+              <TextBlock x:Name="CostLabel" Text="Estimated session cost" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
               <ToggleButton x:Name="CostInfo" Click="ToggleHelp" Style="{StaticResource InfoButton}"
                             AutomationProperties.Name="About estimated session cost">
                 <ToggleButton.ToolTip>
                   <TextBlock MaxWidth="310" TextWrapping="Wrap" Text="{StaticResource CostDescription}"/>
                 </ToggleButton.ToolTip>
               </ToggleButton>
-            </WrapPanel>
+          </WrapPanel>
+          <Viewbox Grid.Row="1" HorizontalAlignment="Left" StretchDirection="DownOnly" Margin="0,0,8,0">
+            <TextBlock x:Name="Wall" Text="—" Style="{StaticResource Primary}"/>
+          </Viewbox>
+          <Viewbox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" StretchDirection="DownOnly" Margin="0,0,8,0">
+            <TextBlock Text="{Binding Text, ElementName=DurationValue, Mode=OneWay}" Style="{StaticResource Primary}"/>
+          </Viewbox>
+          <Viewbox Grid.Row="1" Grid.Column="2" HorizontalAlignment="Left" StretchDirection="DownOnly">
             <TextBlock x:Name="Cost" Text="—" Style="{StaticResource Primary}"/>
-          </StackPanel>
-        </UniformGrid>
+          </Viewbox>
+        </Grid>
         <TextBlock x:Name="CostHelp" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{StaticResource CostDescription}"/>
         <DockPanel Margin="0,8,0,0">
           <Button Style="{StaticResource TealButton}" DockPanel.Dock="Right" x:Name="Toggle" Click="ToggleSession" Content="Start session"

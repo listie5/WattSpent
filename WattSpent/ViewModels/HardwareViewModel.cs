@@ -56,6 +56,19 @@ public sealed class HardwareViewModel : INotifyPropertyChanged
 
     private ComponentPower? _totals;
     private bool _dirty;
+    private PowerReading? _publishedCpu, _publishedGpu;
+    private ComponentPower? _publishedTotals;
+    private MonitoringAvailability _publishedAvailability;
+    private string _publishedStatus;
+
+    private static readonly PropertyChangedEventArgs CpuChanged = new(nameof(CpuPower));
+    private static readonly PropertyChangedEventArgs GpuChanged = new(nameof(GpuPower));
+    private static readonly PropertyChangedEventArgs CombinedChanged = new(nameof(CombinedPower));
+    private static readonly PropertyChangedEventArgs InternalChanged = new(nameof(EstimatedInternalPower));
+    private static readonly PropertyChangedEventArgs AvailabilityChanged = new(nameof(Availability));
+    private static readonly PropertyChangedEventArgs StatusChanged = new(nameof(MonitoringStatus));
+    private static readonly PropertyChangedEventArgs AllowanceChanged = new(nameof(AllowancePower));
+    private static readonly PropertyChangedEventArgs LabelChanged = new(nameof(GpuLabel));
     public string CpuPower => _cpu.HasValue ? FormatPower(_cpu.Value) : "Waiting for samples…";
     public string GpuPower => _gpu.HasValue ? FormatPower(_gpu.Value) : "Waiting for samples…";
     public string AllowancePower => $"{_calculator.AllowanceWatts:F2} W";
@@ -67,7 +80,7 @@ public sealed class HardwareViewModel : INotifyPropertyChanged
     {
         _calculator = new ComponentPowerCalculator(watts);
         Recalculate();
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AllowancePower)));
+        PropertyChanged?.Invoke(this, AllowanceChanged);
     }
 
     public void UpdateCpuPower(PowerReading reading)
@@ -87,7 +100,7 @@ public sealed class HardwareViewModel : INotifyPropertyChanged
         if (scope.HasValue && scope.Value != _scope)
         {
             _scope = scope.Value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GpuLabel)));
+            PropertyChanged?.Invoke(this, LabelChanged);
         }
         else if (_gpu == reading)
             return;
@@ -108,12 +121,21 @@ public sealed class HardwareViewModel : INotifyPropertyChanged
     {
         if (!_dirty) return;
         _dirty = false;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CpuPower)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GpuPower)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CombinedPower)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(EstimatedInternalPower)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Availability)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(MonitoringStatus)));
+        if (_publishedCpu != _cpu) PropertyChanged?.Invoke(this, CpuChanged);
+        if (_publishedGpu != _gpu) PropertyChanged?.Invoke(this, GpuChanged);
+        if (_publishedTotals?.MeasuredWatts != _totals?.MeasuredWatts)
+            PropertyChanged?.Invoke(this, CombinedChanged);
+        if (_publishedTotals?.EstimatedInternalWatts != _totals?.EstimatedInternalWatts)
+            PropertyChanged?.Invoke(this, InternalChanged);
+        var availability = Availability;
+        var status = MonitoringStatus;
+        if (_publishedAvailability != availability) PropertyChanged?.Invoke(this, AvailabilityChanged);
+        if (_publishedStatus != status) PropertyChanged?.Invoke(this, StatusChanged);
+        _publishedCpu = _cpu;
+        _publishedGpu = _gpu;
+        _publishedTotals = _totals;
+        _publishedAvailability = availability;
+        _publishedStatus = status;
     }
 
     private static string FormatPower(PowerReading reading) =>
@@ -136,6 +158,8 @@ public sealed class HardwareViewModel : INotifyPropertyChanged
         IntegratedOnly = snapshot.IntegratedOnly;
         _singleSupportedBoard = MonitoringCoverage.HasSingleSupportedBoard(snapshot);
         _scope = scope;
+        _publishedAvailability = Availability;
+        _publishedStatus = MonitoringStatus;
         var rows = new List<HardwareRow> { Row("CPU package", snapshot.Processor) };
         int boards = snapshot.BoardCandidates.Count();
         bool singleBoard = snapshot.AdapterScanComplete && boards == 1;
