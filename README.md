@@ -10,7 +10,7 @@ How much does a night of gaming add to your electricity bill? WattSpent is a fre
 
 I've tested CPU readings on a Ryzen 5 5600 and an Intel Core i7-8565U, and GPU readings on a GeForce RTX 3060 Ti. I still need testers with **dedicated AMD Radeon or Intel Arc GPUs**.
 
-If you try it, please open a GitHub issue with your CPU, GPU, Windows version and which readings showed up. Reports of working setups help too. If you have a plug-in power meter, I'd love to see how its readings compare at idle and in a game.
+If you try it, please open a GitHub issue with your CPU, GPU, Windows version and which readings showed up. Reports of working setups help too.
 
 ## Getting started
 
@@ -28,13 +28,27 @@ I wanted to know what I was paying to run my PC while gaming or working. I could
 
 ## How accurate is it?
 
+I plugged my PC and both monitors into a power meter to see how close WattSpent would get while I was gaming. On my Ryzen 5 5600 and RTX 3060 Ti, WattSpent usually read **10–15 W higher** than the meter. I checked the video every 10 seconds and got an average difference of **12.4 W** across six readings.
+
+[Watch WattSpent and the power meter side by side (52 seconds, MP4)](docs/wattspent-meter-test.mp4)
+
+So what does that mean for a night of gaming? At my electricity rate of 8.02 Kč/kWh, if WattSpent reads 15 W too high for four hours, it'll overestimate the cost by **0.48 Kč**. That's about 0.12 Kč per hour.
+
+I put in 50 W for my two monitors combined, but their power draw doesn't stay constant. The hardest part for me was figuring out what to put under **Other components**. I went with 25 W for my motherboard, RAM, SSD, fans and USB devices. I can't tell from the meter how much each one draws, so your results could be quite different from mine, because it really depends on your system.
+
+### What goes into the estimate?
+
 With a dedicated GPU, WattSpent needs both CPU package and GPU board power. With integrated graphics only, it uses CPU package power because that reading can already include the GPU. There's no separate iGPU reading.
 
-WattSpent uses **35 W on desktops** and **5 W on laptops** for the motherboard, RAM, drives, fans and other components, including the built-in laptop screen. The desktop allowance includes a keyboard and mouse powered by the PC. Windows identifies the device type. You can adjust the estimate under **Configuration → Other components**.
+I use **30 W on desktops** as a starting point for the motherboard, RAM, drives, fans and USB devices like your keyboard and mouse. On laptops I use **5 W**, including the built-in screen. WattSpent picks the default based on what Windows reports. You can change it under **Configuration → Other components**.
 
 Power supply losses are based on 230 V EU efficiency estimates, or 88% efficiency for an unknown power supply. The estimate doesn't track battery charging or discharge.
 
-The session cost uses the energy recorded over time and your price per kWh. Gaps in monitoring are marked as skipped. Enable **Configuration → Monitors** to include external displays at an estimated **30 W each**. Speakers and other separately powered devices are excluded.
+If you want to include external monitors, turn them on under **Configuration → Monitors**. I use **30 W per screen** by default. If you know what yours draw, select **Custom total** and enter the combined wattage. Keep monitors out of **Other components** so WattSpent doesn't add PC power supply losses to them.
+
+WattSpent calculates the session cost from the energy recorded over time and your price per kWh. Gaps in monitoring are marked as skipped. Speakers and other separately powered devices are excluded.
+
+### Why 30 W per monitor?
 
 I compared six gaming monitors using PRAD’s power measurements at 140 cd/m². They averaged 21.5 W. I use 30 W to leave some room for brighter settings. The refresh rates listed are the models’ advertised maximums.
 

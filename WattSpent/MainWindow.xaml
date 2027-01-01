@@ -6,7 +6,7 @@
     Background="{DynamicResource ApplicationBackgroundBrush}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontFamily="Segoe UI Variable Text, Segoe UI"
     FontSize="14" Typography.NumeralAlignment="Tabular" UseLayoutRounding="True">
     <Window.Resources>
-        <sys:String xmlns:sys="clr-namespace:System;assembly=mscorlib" x:Key="AllowanceDescription">WattSpent estimates 35 W for desktops and 5 W for laptops. This covers the motherboard, RAM, storage, fans, lighting and the laptop’s built-in screen. The desktop estimate also includes a keyboard and mouse powered by the PC. Actual use varies with hardware and workload. Battery charging is excluded. You can edit this estimate. References include Igor’sLAB’s Gigabyte B550 Vision D review (page 3) and Notebookcheck’s ASUS ZenBook 14 UX433F power measurements.</sys:String>
+        <sys:String xmlns:sys="clr-namespace:System;assembly=mscorlib" x:Key="AllowanceDescription">WattSpent estimates 30 W for desktops and 5 W for laptops. This covers the motherboard, RAM, storage, fans, lighting and the laptop’s built-in screen. The desktop estimate also includes a keyboard and mouse powered by the PC. Actual use varies with hardware and workload. Battery charging is excluded. You can edit this estimate. References include Igor’sLAB’s Gigabyte B550 Vision D review (page 3) and Notebookcheck’s ASUS ZenBook 14 UX433F power measurements.</sys:String>
         <SolidColorBrush x:Key="Teal" Color="#007780"/>
         <sys:String xmlns:sys="clr-namespace:System;assembly=mscorlib" x:Key="CostDescription">WattSpent estimates the PC’s electricity cost using your selected rate, CPU package power, dedicated GPU power if present, and estimates for other components and power supply losses. Integrated graphics can already be included in CPU package power. Enable Monitors to include estimated power for external displays. Speakers and other separately powered devices are excluded.</sys:String>
         <Style x:Key="InfoButton" TargetType="ToggleButton">
@@ -210,6 +210,11 @@
               <TextBlock Text="{Binding AllowancePower}" HorizontalAlignment="Right"/>
             </DockPanel>
             <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+            <DockPanel Margin="0,4">
+              <TextBlock x:Name="HardwareMonitorLabel" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+              <TextBlock x:Name="HardwareMonitorPower" HorizontalAlignment="Right"/>
+            </DockPanel>
+            <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
             <DockPanel Margin="0,4,0,0">
               <TextBlock Text="PSU losses (estimated)" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
               <TextBlock x:Name="Losses" HorizontalAlignment="Right"/>
@@ -409,6 +414,12 @@
                 <WrapPanel>
                   <CheckBox x:Name="CountMonitors" Content="Count monitors" VerticalAlignment="Center" Margin="0,0,12,0"/>
                   <ComboBox x:Name="MonitorCount" Width="64" VerticalAlignment="Center" AutomationProperties.Name="Number of external monitors"/>
+                </WrapPanel>
+                <WrapPanel Margin="0,6,0,0">
+                  <CheckBox x:Name="UseMonitorTotal" Content="Custom total" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                  <TextBox x:Name="MonitorInput" Width="86" MaxLength="10" VerticalAlignment="Center"
+                           AutomationProperties.Name="Combined external monitor power in watts"/>
+                  <TextBlock Text="W" Margin="6,0,0,0" VerticalAlignment="Center"/>
                 </WrapPanel>
                 <TextBlock x:Name="MonitorEstimate" TextWrapping="Wrap" Margin="0,4,0,0"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>

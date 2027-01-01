@@ -4,7 +4,7 @@ public readonly record struct ComponentPower(double MeasuredWatts, double Estima
 
 public sealed class ComponentPowerCalculator
 {
-    public const double DefaultAllowanceWatts = 35;
+    public const double DefaultAllowanceWatts = 30;
     public double AllowanceWatts { get; }
 
     public ComponentPowerCalculator(double allowanceWatts = DefaultAllowanceWatts)

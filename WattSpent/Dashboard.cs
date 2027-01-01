@@ -26,11 +26,14 @@ public partial class MainWindow
         string? ManualCurrency = null, string? ManualPrice = null, string? CustomWatts = null,
         int? AllowanceWatts = null, bool? CustomAllowance = null,
         string? AutoCountry = null, string? AutoPrice = null, bool? UseAverage = null,
-        bool CountMonitors = false, int MonitorCount = 1);
+        bool CountMonitors = false, int MonitorCount = 1, bool UseMonitorTotal = false, decimal? MonitorTotal = null);
     // Allow for brighter screens than the reference measurements. See the monitor help and README.
     private const int WattsPerMonitor = 30;
-    private int MonitorWatts => CountMonitors.IsChecked == true && MonitorCount.SelectedItem is int count
-        ? count * WattsPerMonitor : 0;
+    private double? _monitorWatts = 0;
+
+    private decimal? ReadMonitorTotal() =>
+        decimal.TryParse(MonitorInput.Text.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint,
+            CultureInfo.InvariantCulture, out var watts) && watts > 0 ? watts : null;
     private readonly int _defaultAllowance = HardwareDetector.IsMobile() ? 5 : (int)ComponentPowerCalculator.DefaultAllowanceWatts;
     private int _allowanceWatts;
     private record Tariff(string Name, string Currency, double? Rate, string Source, string? Code = null);
@@ -227,9 +230,10 @@ public partial class MainWindow
         CustomRating.TextChanged += (_, _) => RefreshSettings();
         Grade.SelectionChanged += (_, _) => RefreshSettings();
 
-        // Older versions saved the desktop default even on laptops.
+        // Settings predating CustomAllowance used 35 W as the default on every device.
+        const int legacyDefaultWatts = 35;
         _allowanceWatts = saved?.AllowanceWatts is >= 0 and int wattsSaved &&
-            (saved.CustomAllowance ?? wattsSaved != ComponentPowerCalculator.DefaultAllowanceWatts)
+            (saved.CustomAllowance ?? wattsSaved != legacyDefaultWatts)
             ? wattsSaved : _defaultAllowance;
         AllowanceInput.TextChanged += (_, _) =>
         {
@@ -245,7 +249,11 @@ public partial class MainWindow
         MonitorCount.ItemsSource = Enumerable.Range(1, 9);
         MonitorCount.SelectedItem = saved?.MonitorCount is >= 1 and <= 9 ? saved.MonitorCount : 1;
         CountMonitors.IsChecked = saved?.CountMonitors ?? false;
-        MonitorEstimate.Text = $"Estimated {WattsPerMonitor} W per external monitor";
+        MonitorInput.Text = saved?.MonitorTotal is > 0 ? saved.MonitorTotal.ToString() : "";
+        UseMonitorTotal.IsChecked = saved?.UseMonitorTotal == true && saved.MonitorTotal is > 0;
+        UseMonitorTotal.Checked += (_, _) => RefreshMonitors();
+        UseMonitorTotal.Unchecked += (_, _) => RefreshMonitors();
+        MonitorInput.TextChanged += (_, _) => RefreshMonitors();
         CountMonitors.Checked += (_, _) => RefreshMonitors();
         CountMonitors.Unchecked += (_, _) => RefreshMonitors();
         MonitorCount.SelectionChanged += (_, _) => RefreshMonitors();
@@ -284,6 +292,8 @@ public partial class MainWindow
         SetEditor(AllowanceEditor, AllowanceEdit, false);
         CountMonitors.IsChecked = false;
         MonitorCount.SelectedItem = 1;
+        UseMonitorTotal.IsChecked = false;
+        MonitorInput.Clear();
         SetEditor(MonitorEditor, MonitorEdit, false);
         SetEditor(RateEditor, RateEdit, true);
         SaveSettings();
@@ -293,9 +303,20 @@ public partial class MainWindow
     private void RefreshMonitors()
     {
         bool enabled = CountMonitors.IsChecked == true;
-        MonitorCount.IsEnabled = enabled;
-        MonitorSummary.Text = enabled ? $"Estimated {MonitorWatts} W total" : "Off";
-        RefreshPower();
+        bool custom = UseMonitorTotal.IsChecked == true;
+        UseMonitorTotal.IsEnabled = enabled;
+        MonitorCount.IsEnabled = enabled && !custom;
+        MonitorInput.IsEnabled = enabled && custom;
+        MonitorEstimate.Text = custom
+            ? "Enter the combined watts for all external monitors. Exclude them from Other components."
+            : $"Estimated {WattsPerMonitor} W per external monitor";
+        _monitorWatts = !enabled ? 0 : custom ? (double?)ReadMonitorTotal()
+            : (int)MonitorCount.SelectedItem * WattsPerMonitor;
+        HardwareMonitorLabel.Text = !enabled ? "Monitors" : custom ? "Monitors (custom)" : "Monitors (estimated)";
+        HardwareMonitorPower.Text = !enabled ? "Off" : _monitorWatts is double watts ? $"{watts:F2} W" : "—";
+        MonitorSummary.Text = !enabled ? "Off" : !_monitorWatts.HasValue ? "Enter total watts"
+            : custom ? $"{_monitorWatts} W total" : $"Estimated {_monitorWatts} W total";
+        RefreshSettings();
     }
 
     private bool TryAllowance(out int watts) =>
@@ -323,6 +344,11 @@ public partial class MainWindow
         var editor = sender == RateEdit ? RateEditor : sender == SupplyEdit ? SupplyEditor :
             sender == MonitorEdit ? MonitorEditor : AllowanceEditor;
         bool opening = editor.Visibility != Visibility.Visible;
+        if (!opening && editor == MonitorEditor && !_monitorWatts.HasValue)
+        {
+            MonitorInput.Focus();
+            return;
+        }
         if (!opening && editor == AllowanceEditor && !TryAllowance(out _))
         {
             AllowanceInput.Focus();
@@ -478,7 +504,7 @@ public partial class MainWindow
 
     private void SaveSettings()
     {
-        if (Supply() is null || (!string.IsNullOrWhiteSpace(Price.Text) && Rate() is null)) return;
+        if (!_monitorWatts.HasValue || Supply() is null || (!string.IsNullOrWhiteSpace(Price.Text) && Rate() is null)) return;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
@@ -486,7 +512,8 @@ public partial class MainWindow
                 Grade.SelectedItem as string ?? "Gold", Current.Name,
                 CurrencyCode, _manualPrice, ParseWattage(CustomRating.Text)?.ToString(CultureInfo.InvariantCulture),
                 _allowanceWatts, _allowanceWatts != _defaultAllowance, _autoCountry, _autoPrice, UseAverage.IsChecked,
-                CountMonitors.IsChecked == true, (int)MonitorCount.SelectedItem);
+                CountMonitors.IsChecked == true, (int)MonitorCount.SelectedItem,
+                UseMonitorTotal.IsChecked == true, ReadMonitorTotal());
             File.WriteAllBytes(_settingsPath + ".tmp", JsonSerializer.SerializeToUtf8Bytes(settings, StorageJson.Default.Settings));
             File.Move(_settingsPath + ".tmp", _settingsPath, true);
         }
@@ -534,7 +561,7 @@ public partial class MainWindow
         var supply = _supply = Supply();
         var rate = Rate();
         bool validAllowance = TryAllowance(out _);
-        _canStart = rate.HasValue && validAllowance &&
+        _canStart = rate.HasValue && validAllowance && _monitorWatts.HasValue &&
             (IsManual ? ManualCurrency : Country).SelectedItem != null;
         string source = IsManual ? Manual : RateSourceDescription;
         RateSummary.Text = IsAutomatic && rate is null ? Automatic : rate is null ? "Enter a rate" : $"{rate} {Currency}/kWh  ·  {source}";
@@ -544,7 +571,8 @@ public partial class MainWindow
             { Watts: 0 } => "Unknown  ·  88% assumed",
             _ => $"{supply.Watts} W  ·  80 PLUS {supply.Grade}"
         };
-        Hint.Text = !validAllowance ? "Enter zero or a positive whole number of watts for other components."
+        Hint.Text = !_monitorWatts.HasValue ? "Enter a positive total wattage for your monitors."
+            : !validAllowance ? "Enter zero or a positive whole number of watts for other components."
             : Rating.SelectedItem is Custom && ParseWattage(CustomRating.Text) is null
             ? "Enter the PSU’s rated wattage as a positive whole number."
             : supply is null ? "Choose a PSU rating and certification."
@@ -598,7 +626,7 @@ public partial class MainWindow
             {
                 wall = power / efficiency;
                 losses = wall - power;
-                wall += MonitorWatts;
+                wall += _monitorWatts;
                 if (display)
                 {
                     string load = supply.Watts == 0 ? "Unknown PSU" : $"Load {power / supply.Watts:P1}";

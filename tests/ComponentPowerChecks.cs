@@ -13,8 +13,8 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var calculator = new ComponentPowerCalculator();
 Check(calculator.Calculate(33.81, 72.54) is { } result &&
       Math.Abs(result.MeasuredWatts - 106.35) < 1e-10 &&
-      Math.Abs(result.EstimatedInternalWatts - 141.35) < 1e-10, "Reference calculation");
-Check(calculator.Calculate(0, 0) == new ComponentPower(0, 35), "Zero readings");
+      Math.Abs(result.EstimatedInternalWatts - 136.35) < 1e-10, "Reference calculation");
+Check(calculator.Calculate(0, 0) == new ComponentPower(0, 30), "Zero readings");
 Check(new ComponentPowerCalculator(0).Calculate(1, 2) == new ComponentPower(3, 3), "Zero allowance");
 Check(calculator.Calculate(null, 10) is null && calculator.Calculate(10, null) is null, "Missing input");
 Check(calculator.Calculate(double.MaxValue, double.MaxValue) is null, "Overflow");
@@ -106,7 +106,7 @@ Check(selected is AmdGpuMonitor, "Radeon selection");
 var amdVm = new HardwareViewModel(amd, selected.Scope);
 amdVm.UpdateCpuPower(PowerReading.FromWatts(45));
 amdVm.UpdateGpuPower(PowerReading.FromWatts(100), GpuPowerScope.Board);
-Check(amdVm.InternalWatts == 180 && amdVm.Availability == MonitoringAvailability.Full, "AMD board");
+Check(amdVm.InternalWatts == 175 && amdVm.Availability == MonitoringAvailability.Full, "AMD board");
 amdVm.UpdateGpuPower(PowerReading.FromWatts(100), GpuPowerScope.Chip);
 CheckHidden(amdVm);
 amdVm.UpdateGpuPower(PowerReading.Unsupported);
@@ -124,7 +124,7 @@ Check(intel is IntelGpuMonitor, "Intel selection");
 var arcVm = new HardwareViewModel(arc, GpuPowerScope.Unknown);
 arcVm.UpdateCpuPower(PowerReading.FromWatts(40));
 arcVm.UpdateGpuPower(PowerReading.FromWatts(85), GpuPowerScope.Board);
-Check(arcVm.InternalWatts == 160, "Intel board");
+Check(arcVm.InternalWatts == 155, "Intel board");
 arcVm.UpdateGpuPower(PowerReading.FromWatts(65), GpuPowerScope.Chip);
 CheckHidden(arcVm);
 var integrated = new DeviceInfo("Intel", "UHD Graphics", true);
@@ -141,7 +141,7 @@ foreach (var system in new[] { hardware, amd, arc })
         var hybridVm = new HardwareViewModel(hybrid, GpuPowerScope.Board);
         hybridVm.UpdateCpuPower(PowerReading.FromWatts(40));
         hybridVm.UpdateGpuPower(PowerReading.FromWatts(100));
-        Check(hybridVm.InternalWatts == 175 && hybridVm.Rows.Count == 4, "Keep iGPU listed without adding watts");
+        Check(hybridVm.InternalWatts == 170 && hybridVm.Rows.Count == 4, "Keep iGPU listed without adding watts");
         var incomplete = hybrid with { AdapterScanComplete = false };
         Check(MonitoringCoverage.Evaluate(zero, zero, GpuPowerScope.Board, incomplete) ==
             MonitoringAvailability.Partial, "Incomplete scan");
