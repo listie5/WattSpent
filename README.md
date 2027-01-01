@@ -20,7 +20,7 @@ If you try it, please open a GitHub issue with your CPU, GPU, Windows version an
 4. Choose your power supply's wattage and 80 PLUS rating, or select **I don't know**.
 5. Click **Start session**. When you're finished, click **Stop session**. You can revisit saved sessions in **History**.
 
-<img src="docs/wattspent-dashboard.png" width="740" alt="WattSpent showing live hardware readings, estimated wall power and the cost of a running session">
+<img src="docs/wattspent-dashboard2.png" width="740" alt="WattSpent showing live hardware readings, estimated wall power and the cost of a running session">
 
 ## Why I built it
 
@@ -30,11 +30,22 @@ I wanted to know what I was paying to run my PC while gaming or working. I could
 
 With a dedicated GPU, WattSpent needs both CPU package and GPU board power. With integrated graphics only, it uses CPU package power because that reading can already include the GPU. There's no separate iGPU reading.
 
-WattSpent uses **35 W on desktops** and **5 W on laptops** for the motherboard, RAM, drives, fans and other components, including the built-in laptop screen. Windows identifies the device type. You can adjust the estimate under **Configuration → Other components**.
+WattSpent uses **35 W on desktops** and **5 W on laptops** for the motherboard, RAM, drives, fans and other components, including the built-in laptop screen. The desktop allowance includes a keyboard and mouse powered by the PC. Windows identifies the device type. You can adjust the estimate under **Configuration → Other components**.
 
 Power supply losses are based on 230 V EU efficiency estimates, or 88% efficiency for an unknown power supply. The estimate doesn't track battery charging or discharge.
 
-The session cost uses the energy recorded over time and your price per kWh. Gaps in monitoring are marked as skipped. Monitors, speakers and other separately powered devices are excluded.
+The session cost uses the energy recorded over time and your price per kWh. Gaps in monitoring are marked as skipped. Enable **Configuration → Monitors** to include external displays at an estimated **30 W each**. Speakers and other separately powered devices are excluded.
+
+I compared six gaming monitors using PRAD’s power measurements at 140 cd/m². They averaged 21.5 W. I use 30 W to leave some room for brighter settings. The refresh rates listed are the models’ advertised maximums.
+
+| Monitor | Size | Maximum refresh rate | Measured power at 140 cd/m² |
+|---|---:|---:|---:|
+| [ASUS VG258Q](https://www.prad.de/testberichte/test-asus-vg258q-gaming-monitor-mit-geschwindigkeitsrekord/2/) | 24.5″ | 144 Hz | 12.9 W |
+| [ASUS PG259QN](https://www.prad.de/testberichte/test-asus-pg259qn-360-hz-gaming-monitor-rockt/2/) | 24.5″ | 360 Hz | 21.5 W |
+| [MSI Oculux NXG253RDE](https://www.prad.de/testberichte/test-msi-oculux-nxg253rde-pro-gaming-mit-360-hz/2/) | 24.5″ | 360 Hz | 28 W |
+| [LG 27GP850-B](https://www.prad.de/testberichte/test-lg-27gp850-b-gaming-monitor-mit-nano-ips/2/) | 27″ | 180 Hz | 22.1 W |
+| [AOC C27G2ZU](https://www.prad.de/testberichte/test-aoc-c27g2zu-240-hz-curved-gaming-monitor/) | 27″ | 240 Hz | 18.8 W |
+| [Philips 27M2C5500W](https://www.prad.de/testberichte/test-philips-evnia-27m2c5500w-tolles-gaming-gut-und-guenstig/2/) | 27″ | 240 Hz | 25.8 W |
 
 <img src="docs/wattspent-history.png" width="520" alt="A saved session with duration, energy, cost, average power and peak power">
 

@@ -24,21 +24,49 @@ public partial class MainWindow
     private readonly string _settingsPath;
     private record Settings(string Provider, string Price, string Rating, string Grade, string? Country = null,
         string? ManualCurrency = null, string? ManualPrice = null, string? CustomWatts = null,
-        int? AllowanceWatts = null, bool? CustomAllowance = null);
+        int? AllowanceWatts = null, bool? CustomAllowance = null,
+        string? AutoCountry = null, string? AutoPrice = null, bool? UseAverage = null,
+        bool CountMonitors = false, int MonitorCount = 1);
+    // Allow for brighter screens than the reference measurements. See the monitor help and README.
+    private const int WattsPerMonitor = 30;
+    private int MonitorWatts => CountMonitors.IsChecked == true && MonitorCount.SelectedItem is int count
+        ? count * WattsPerMonitor : 0;
     private readonly int _defaultAllowance = HardwareDetector.IsMobile() ? 5 : (int)ComponentPowerCalculator.DefaultAllowanceWatts;
     private int _allowanceWatts;
-    private record Tariff(string Name, string Currency, double? Rate, string Source);
+    private record Tariff(string Name, string Currency, double? Rate, string Source, string? Code = null);
     private record SourceInfo(string Label, string Url);
     private record PriceTable(Dictionary<string, SourceInfo> Sources, Tariff[] Countries);
     private PriceTable _table = new(new(), []);
     private readonly Dictionary<string, double> _presets = new();
     private Tariff Current { get; set; } = null!;
     private string _manualPrice = "";
-    private bool IsManual => Provider.SelectedIndex == 0;
+    private const string Automatic = "Automatically detect";
+    private bool IsAutomatic => Provider.SelectedItem is Automatic;
+    private Tariff? _detected;
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, ExactSpelling = true)]
+    private static extern int GetUserDefaultGeoName(System.Text.StringBuilder name, int capacity);
+
+    private Tariff? DetectTariff()
+    {
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 16299)) return null;
+        var name = new System.Text.StringBuilder(16);
+        if (GetUserDefaultGeoName(name, name.Capacity) <= 0) return null;
+        string code = name.ToString();
+        return _table.Countries.FirstOrDefault(country => country.Rate.HasValue &&
+            string.Equals(country.Code, code, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private bool IsManual => Provider.SelectedItem is Manual;
+    private string? _autoCountry;
+    private string? _autoPrice;
+    private string? _nationalSource;
+    private bool IsNational => _nationalSource != null && Provider.SelectedItem as string == _nationalSource;
+    private bool HasCustomRate => IsAutomatic && _detected != null && UseAverage.IsChecked != true;
     private string CurrencyCode => (string?)ManualCurrency.SelectedItem ?? _lastCurrency;
     private const string OwnCurrency = "Own currency";
     private string _lastCurrency = OwnCurrency;
-    private string Currency => (IsManual ? CurrencyCode : Current.Currency) switch
+    private string Currency => (IsManual ? CurrencyCode : IsAutomatic ? _detected?.Currency ?? "—" : Current.Currency) switch
     {
         "CZK" => "Kč", "EUR" => "€", "GBP" => "£", "PLN" => "zł",
         "UAH" => "₴", "TRY" => "₺", var code => code
@@ -142,6 +170,11 @@ public partial class MainWindow
 
         ManualCurrency.ItemsSource = _table.Countries.Select(c => c.Currency)
             .Where(code => code is not ("ALL" or "BAM")).Distinct().Order().Prepend(OwnCurrency).ToArray();
+        _autoCountry = saved?.AutoCountry;
+        _autoPrice = saved?.AutoPrice;
+        UseAverage.IsChecked = saved?.UseAverage ??
+            (saved?.Provider == Automatic && _autoPrice is null && !string.IsNullOrEmpty(saved.Price));
+        UseAverage.Click += (_, _) => ApplyRateSource();
         _manualPrice = saved?.ManualPrice ?? (saved?.Provider == Manual ? saved.Price : "");
         ManualCurrency.SelectedItem = string.IsNullOrWhiteSpace(_manualPrice) ? OwnCurrency : saved?.ManualCurrency ?? OwnCurrency;
         if (ManualCurrency.SelectedIndex < 0) ManualCurrency.SelectedItem = OwnCurrency;
@@ -155,22 +188,25 @@ public partial class MainWindow
         Provider.SelectionChanged += (_, _) =>
         {
             if (Provider.SelectedIndex < 0) return;
-            UpdateRateLabels();
-            _changingPrice = true;
-            Price.Text = IsManual ? _manualPrice :
-                _presets[(string)Provider.SelectedItem].ToString(CultureInfo.CurrentCulture);
-            _changingPrice = false;
-            RefreshSettings();
+            if (IsAutomatic)
+            {
+                _detected = DetectTariff();
+                if (_detected?.Code != _autoCountry) _autoPrice = null;
+                _autoCountry = _detected?.Code;
+            }
+            ApplyRateSource();
         };
         Price.TextChanged += (_, _) =>
         {
-            if (!_changingPrice)
+            if (!_changingPrice && IsAutomatic)
+                _autoPrice = Price.Text;
+            else if (!_changingPrice && !IsNational)
             {
                 _manualPrice = Price.Text;
                 if (!IsManual)
                 {
                     ManualCurrency.SelectedItem = OwnCurrency;
-                    Provider.SelectedIndex = 0;
+                    Provider.SelectedItem = Manual;
                 }
             }
             RefreshSettings();
@@ -186,7 +222,7 @@ public partial class MainWindow
         };
         EnableSearch(Country);
         EnableSearch(ManualCurrency);
-        SelectCountry(saved?.Provider ?? Manual);
+        SelectCountry(saved?.Provider ?? Automatic);
         Rating.SelectionChanged += (_, _) => RefreshSettings();
         CustomRating.TextChanged += (_, _) => RefreshSettings();
         Grade.SelectionChanged += (_, _) => RefreshSettings();
@@ -206,6 +242,14 @@ public partial class MainWindow
             RefreshSettings();
         };
         AllowanceInput.Text = _allowanceWatts.ToString(CultureInfo.InvariantCulture);
+        MonitorCount.ItemsSource = Enumerable.Range(1, 9);
+        MonitorCount.SelectedItem = saved?.MonitorCount is >= 1 and <= 9 ? saved.MonitorCount : 1;
+        CountMonitors.IsChecked = saved?.CountMonitors ?? false;
+        MonitorEstimate.Text = $"Estimated {WattsPerMonitor} W per external monitor";
+        CountMonitors.Checked += (_, _) => RefreshMonitors();
+        CountMonitors.Unchecked += (_, _) => RefreshMonitors();
+        MonitorCount.SelectionChanged += (_, _) => RefreshMonitors();
+        RefreshMonitors();
         SetEditor(RateEditor, RateEdit, Rate() is null);
         SetEditor(SupplyEditor, SupplyEdit, saved is null || Supply() is null);
         _timer.Tick += (_, _) => RefreshPower();
@@ -229,16 +273,29 @@ public partial class MainWindow
         if (Country.SelectedIndex < 0) Country.SelectedIndex = 0;
         ManualCurrency.SelectedItem = OwnCurrency;
         _manualPrice = "";
-        SelectCountry(Manual);
+        _autoPrice = null;
+        UseAverage.IsChecked = false;
+        SelectCountry(Automatic);
         Rating.SelectedItem = Unknown;
         CustomRating.Clear();
         Grade.SelectedItem = "Gold";
         AllowanceInput.Text = _defaultAllowance.ToString(CultureInfo.InvariantCulture);
         SetEditor(SupplyEditor, SupplyEdit, false);
         SetEditor(AllowanceEditor, AllowanceEdit, false);
+        CountMonitors.IsChecked = false;
+        MonitorCount.SelectedItem = 1;
+        SetEditor(MonitorEditor, MonitorEdit, false);
         SetEditor(RateEditor, RateEdit, true);
         SaveSettings();
-        Price.Focus();
+        Provider.Focus();
+    }
+
+    private void RefreshMonitors()
+    {
+        bool enabled = CountMonitors.IsChecked == true;
+        MonitorCount.IsEnabled = enabled;
+        MonitorSummary.Text = enabled ? $"Estimated {MonitorWatts} W total" : "Off";
+        RefreshPower();
     }
 
     private bool TryAllowance(out int watts) =>
@@ -254,7 +311,7 @@ public partial class MainWindow
     private void ToggleHelp(object sender, RoutedEventArgs e)
     {
         var button = (ToggleButton)sender;
-        var help = button == CostInfo ? CostHelp : AllowanceHelp;
+        var help = button == CostInfo ? CostHelp : button == MonitorInfo ? MonitorHelp : AllowanceHelp;
         bool expanded = button.IsChecked == true;
         ToolTipService.SetIsEnabled(button, !expanded);
         help.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
@@ -263,7 +320,8 @@ public partial class MainWindow
 
     private void ToggleEditor(object sender, RoutedEventArgs e)
     {
-        var editor = sender == RateEdit ? RateEditor : sender == SupplyEdit ? SupplyEditor : AllowanceEditor;
+        var editor = sender == RateEdit ? RateEditor : sender == SupplyEdit ? SupplyEditor :
+            sender == MonitorEdit ? MonitorEditor : AllowanceEditor;
         bool opening = editor.Visibility != Visibility.Visible;
         if (!opening && editor == AllowanceEditor && !TryAllowance(out _))
         {
@@ -272,7 +330,7 @@ public partial class MainWindow
         }
         if (!opening && ((editor == RateEditor && Rate() is null) || (editor == SupplyEditor && Supply() is null)))
         {
-            if (editor == RateEditor) Price.Focus();
+            if (editor == RateEditor) Provider.Focus();
             else if (Rating.SelectedItem is Custom && ParseWattage(CustomRating.Text) is null) CustomRating.Focus();
             else Grade.Focus();
             return;
@@ -354,10 +412,30 @@ public partial class MainWindow
         };
     }
 
+    private void ApplyRateSource()
+    {
+        UpdateRateLabels();
+        _changingPrice = true;
+        Price.Text = IsAutomatic
+            ? (HasCustomRate ? _autoPrice ?? "" : _detected?.Rate?.ToString(CultureInfo.CurrentCulture) ?? "")
+            : IsManual ? _manualPrice : _presets[(string)Provider.SelectedItem].ToString(CultureInfo.CurrentCulture);
+        _changingPrice = false;
+        RefreshSettings();
+    }
+
     private void UpdateRateLabels()
     {
         CountryPanel.Visibility = IsManual ? Visibility.Collapsed : Visibility.Visible;
         CurrencyPanel.Visibility = IsManual ? Visibility.Visible : Visibility.Collapsed;
+        UseAverage.Visibility = IsAutomatic && _detected != null ? Visibility.Visible : Visibility.Collapsed;
+        Price.IsReadOnly = IsNational || (IsAutomatic && !HasCustomRate);
+        PriceEditor.Visibility = Price.IsReadOnly ? Visibility.Collapsed : Visibility.Visible;
+        FixedPrice.Visibility = Price.IsReadOnly ? Visibility.Visible : Visibility.Collapsed;
+        PriceHint.Text = IsAutomatic ? "Enter rate or choose national avg." : "Enter rate";
+        Country.Visibility = IsAutomatic ? Visibility.Collapsed : Visibility.Visible;
+        DetectedCountry.Visibility = IsAutomatic ? Visibility.Visible : Visibility.Collapsed;
+        DetectedCountry.Text = _detected?.Name ?? "—";
+        DetectionWarning.Visibility = IsAutomatic && _detected is null ? Visibility.Visible : Visibility.Collapsed;
         PriceLabel.Text = $"{Currency} / kWh";
         if (SessionRate.Text.Length == 0) UpdateCostLabels();
     }
@@ -372,17 +450,19 @@ public partial class MainWindow
     {
         Provider.Items.Clear();
         _presets.Clear();
+        Provider.Items.Add(Automatic);
         Provider.Items.Add(Manual);
+        _nationalSource = null;
         if (Current.Rate is double rate)
         {
-            var label = Current.Source switch
+            _nationalSource = Current.Source switch
             {
                 "ElCom" => "National median",
                 "Ukraine" => "Standard tariff",
                 "DESNZ" => "Bill estimate",
                 _ => "National average"
             };
-            _presets.Add(label, rate);
+            _presets.Add(_nationalSource, rate);
         }
         // Existing provider entries are in CZK and must never carry over to another currency.
         if (Current.Currency == "CZK")
@@ -391,7 +471,7 @@ public partial class MainWindow
                     _presets.TryAdd(name, price);
         foreach (var name in _presets.Keys) Provider.Items.Add(name);
         Provider.SelectedItem = source is null
-            ? (Current.Rate.HasValue ? Provider.Items[1] : Manual)
+            ? _nationalSource ?? Manual
             : Provider.Items.Contains(source) ? source : Manual;
         RefreshSettings();
     }
@@ -405,7 +485,8 @@ public partial class MainWindow
             var settings = new Settings((string)Provider.SelectedItem, Price.Text, (string)Rating.SelectedItem,
                 Grade.SelectedItem as string ?? "Gold", Current.Name,
                 CurrencyCode, _manualPrice, ParseWattage(CustomRating.Text)?.ToString(CultureInfo.InvariantCulture),
-                _allowanceWatts, _allowanceWatts != _defaultAllowance);
+                _allowanceWatts, _allowanceWatts != _defaultAllowance, _autoCountry, _autoPrice, UseAverage.IsChecked,
+                CountMonitors.IsChecked == true, (int)MonitorCount.SelectedItem);
             File.WriteAllBytes(_settingsPath + ".tmp", JsonSerializer.SerializeToUtf8Bytes(settings, StorageJson.Default.Settings));
             File.Move(_settingsPath + ".tmp", _settingsPath, true);
         }
@@ -444,6 +525,10 @@ public partial class MainWindow
     private PowerSupply? _supply;
     private bool _canStart;
 
+    private string RateSourceDescription => IsAutomatic
+        ? $"{_detected?.Name} · {(HasCustomRate ? "Custom rate" : "National average")}"
+        : $"{Current.Name} · {Provider.SelectedItem}";
+
     private void RefreshSettings()
     {
         var supply = _supply = Supply();
@@ -451,8 +536,8 @@ public partial class MainWindow
         bool validAllowance = TryAllowance(out _);
         _canStart = rate.HasValue && validAllowance &&
             (IsManual ? ManualCurrency : Country).SelectedItem != null;
-        string source = IsManual ? Manual : $"{Current.Name} · {Provider.SelectedItem}";
-        RateSummary.Text = rate is null ? "Enter a rate" : $"{rate} {Currency}/kWh  ·  {source}";
+        string source = IsManual ? Manual : RateSourceDescription;
+        RateSummary.Text = IsAutomatic && rate is null ? Automatic : rate is null ? "Enter a rate" : $"{rate} {Currency}/kWh  ·  {source}";
         SupplySummary.Text = supply switch
         {
             null => "Check PSU settings",
@@ -463,10 +548,13 @@ public partial class MainWindow
             : Rating.SelectedItem is Custom && ParseWattage(CustomRating.Text) is null
             ? "Enter the PSU’s rated wattage as a positive whole number."
             : supply is null ? "Choose a PSU rating and certification."
+            : IsAutomatic && _detected is null ? ""
             : rate is null ? "Enter your price per kWh to start."
-            : (Provider.SelectedIndex == 1 && Current.Rate.HasValue
-                ? $"{_table.Sources[Current.Source].Label}. Edit to override. "
-                : Provider.SelectedIndex > 0 ? "Provider estimate. Edit to override. " : "")
+            : (HasCustomRate ? "Using your custom electricity rate. "
+                : IsAutomatic ? $"{_table.Sources[_detected!.Source].Label}. "
+                : IsNational
+                ? $"{_table.Sources[Current.Source].Label}. "
+                : !IsManual ? "Provider estimate. Edit to override. " : "")
               + (supply.Watts == 0 ? "" : "Using 230 V EU efficiency estimates.");
 
         RefreshPower();
@@ -510,6 +598,7 @@ public partial class MainWindow
             {
                 wall = power / efficiency;
                 losses = wall - power;
+                wall += MonitorWatts;
                 if (display)
                 {
                     string load = supply.Watts == 0 ? "Unknown PSU" : $"Load {power / supply.Watts:P1}";
@@ -576,9 +665,10 @@ public partial class MainWindow
             SetEditor(RateEditor, RateEdit, false);
             SetEditor(SupplyEditor, SupplyEdit, false);
             SetEditor(AllowanceEditor, AllowanceEdit, false);
+            SetEditor(MonitorEditor, MonitorEdit, false);
             UpdateCostLabels();
             SessionRate.Text = IsManual ? $"Manual rate · {rate} {Currency}/kWh"
-                : $"{Current.Name} · {Provider.SelectedItem} · {rate} {Currency}/kWh (estimate)";
+                : $"{RateSourceDescription} · {rate} {Currency}/kWh" + (HasCustomRate ? "" : " (estimate)");
             SessionTitle.Text = "Session running";
             Toggle.Content = "Stop session";
         }
@@ -589,7 +679,7 @@ public partial class MainWindow
             CostLabel.Text = $"Last session · estimated cost ({Currency})";
             Toggle.Content = "Start session";
         }
-        ResetButton.IsEnabled = RateEdit.IsEnabled = SupplyEdit.IsEnabled = AllowanceEdit.IsEnabled = _active is null;
+        ResetButton.IsEnabled = RateEdit.IsEnabled = SupplyEdit.IsEnabled = AllowanceEdit.IsEnabled = MonitorEdit.IsEnabled = _active is null;
         RefreshPower();
     }
 }
