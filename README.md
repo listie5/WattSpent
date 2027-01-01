@@ -16,7 +16,7 @@ If you try it, please open a GitHub issue with your CPU, GPU, Windows version an
 
 1. Download `WattSpent-win-x64.zip` from [**Releases**](https://github.com/listie5/WattSpent/releases) on GitHub.
 2. Extract the ZIP and open `WattSpent.exe`. The 64-bit Windows build includes .NET.
-3. Enter the price per kWh from your bill, or pick a country to use a regional estimate.
+3. Let WattSpent detect your country and currency, or enter the price per kWh from your bill, or pick a country to use a regional estimate.
 4. Choose your power supply's wattage and 80 PLUS rating, or select **I don't know**.
 5. Click **Start session**. When you're finished, click **Stop session**. You can revisit saved sessions in **History**.
 
@@ -32,7 +32,7 @@ I plugged my PC and both monitors into a power meter to see how close WattSpent 
 
 [Watch WattSpent and the power meter side by side (52 seconds, MP4)](docs/wattspent-meter-test.mp4)
 
-So what does that mean for a night of gaming? At my electricity rate of 8.02 Kč/kWh, if WattSpent reads 15 W too high for four hours, it'll overestimate the cost by **0.48 Kč**. That's about 0.12 Kč per hour.
+So what does that mean for a night of gaming? At my electricity rate of 8.02 Kč/kWh, if WattSpent reads 15 W too high for an hour, it'll overestimate the cost by 0.12 Kč.
 
 I put in 50 W for my two monitors combined, but their power draw doesn't stay constant. The hardest part for me was figuring out what to put under **Other components**. I went with 25 W for my motherboard, RAM, SSD, fans and USB devices. I can't tell from the meter how much each one draws, so your results could be quite different from mine, because it really depends on your system.
 
